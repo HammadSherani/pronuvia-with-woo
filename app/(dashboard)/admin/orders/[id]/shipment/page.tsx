@@ -76,7 +76,7 @@ export default async function OrderShipmentPage({ params, searchParams }: Props)
             </div>
             <a href={wpAdmin.editOrder(order.wooOrderId)} target="_blank" rel="noreferrer"
               className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-white rounded-lg shadow-sm ${isReturn ? "bg-orange-500 hover:bg-orange-600" : "bg-[#3DBFA4] hover:bg-[#35a993]"}`}>
-              Open order #{order.wooOrderId} in WooCommerce ↗
+              Open order #{order.orderNumber} in WooCommerce ↗
             </a>
           </div>
         ) : (
