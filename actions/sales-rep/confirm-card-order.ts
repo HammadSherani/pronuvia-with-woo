@@ -10,7 +10,7 @@ import { takeCardQuote } from "@/lib/checkout/card-payment";
 import { requireSalesRep } from "@/lib/auth/dal";
 import { estimatedDeliveryDate } from "@/lib/utils/shipping";
 import { generateOrderNumber } from "@/lib/orders/order-number";
-import { sendMail } from "@/lib/email/mailer";
+import { sendMail, sendMailQuietly } from "@/lib/email/mailer";
 import { orderConfirmationEmail, orderPageLink, newOrderNotificationEmail } from "@/lib/email/templates";
 
 export type ConfirmCardOrderPayload = {
@@ -156,11 +156,12 @@ export async function confirmCardOrder(
         customerPhone:   customerPhone   || null,
       };
       const { subject, html } = orderConfirmationEmail(emailData);
-      await sendMail({ to: customerEmail, subject, html, type: "Order Confirmation", relatedId: orderNumber });
+      // Each email on its own: one failing must not stop the next
+      await sendMailQuietly({ to: customerEmail, subject, html, type: "Order Confirmation", relatedId: orderNumber });
       // The medical rep's copy, with a button to the order in their account
       if (rep?.email && rep.email !== customerEmail) {
         const copy = orderConfirmationEmail({ ...emailData, viewOrderLink: orderPageLink("SALES_REP", orderNumber) });
-        await sendMail({ to: rep.email, subject: copy.subject, html: copy.html, type: "Order Confirmation", relatedId: orderNumber });
+        await sendMailQuietly({ to: rep.email, subject: copy.subject, html: copy.html, type: "Order Confirmation", relatedId: orderNumber });
       }
     } catch (err) {
       console.error("[sales-rep order] confirmation email failed:", err);

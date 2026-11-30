@@ -10,7 +10,7 @@ import { takeCardQuote } from "@/lib/checkout/card-payment";
 import { requireAdmin } from "@/lib/auth/dal";
 import { estimatedDeliveryDate } from "@/lib/utils/shipping";
 import { generateOrderNumber } from "@/lib/orders/order-number";
-import { sendMail } from "@/lib/email/mailer";
+import { sendMail, sendMailQuietly } from "@/lib/email/mailer";
 import { orderConfirmationEmail, orderPageLink } from "@/lib/email/templates";
 
 export type ConfirmBehalfOrderPayload = {
@@ -165,11 +165,12 @@ export async function confirmBehalfCardOrder(
         doctorLastName:  physician?.lastName      || null,
       };
       const { subject, html } = orderConfirmationEmail(emailData);
-      await sendMail({ to: customerEmail, subject, html, type: "Order Confirmation", relatedId: orderNumber });
+      // Each email on its own: one failing must not stop the next
+      await sendMailQuietly({ to: customerEmail, subject, html, type: "Order Confirmation", relatedId: orderNumber });
       // The doctor's copy, with a button to the order in their account
       if (physician?.email && physician.email !== customerEmail) {
         const copy = orderConfirmationEmail({ ...emailData, viewOrderLink: orderPageLink("PHYSICIAN", orderNumber) });
-        await sendMail({ to: physician.email, subject: copy.subject, html: copy.html, type: "Order Confirmation", relatedId: orderNumber });
+        await sendMailQuietly({ to: physician.email, subject: copy.subject, html: copy.html, type: "Order Confirmation", relatedId: orderNumber });
       }
     } catch (err) {
       console.error("[behalf order] confirmation email failed:", err);

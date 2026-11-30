@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderPlacedNotice } from "@/components/shared/order-placed-notice";
 import {
   useState,
   useEffect,
@@ -279,9 +280,12 @@ export function CheckoutClient({
     saveCheckoutAddress({ shipping: shipTo, billing }).catch(() => {});
   };
 
+  // The order is placed: say so while the invoice opens (the emptied cart would show "Nothing to checkout")
+  const [placedOrder, setPlacedOrder] = useState<string | null>(null);
   const handleCardSuccess = (orderNumber: string) => {
     toast.success("Order placed successfully!");
     rememberAddress();
+    setPlacedOrder(orderNumber);
     clearCart();
     router.push(`/sales/invoice/${orderNumber}`);
   };
@@ -335,6 +339,8 @@ export function CheckoutClient({
     !hasAddr(billing) || !hasAddr(shipTo) || !selectedShipping || !checkout;
 
   // empty cart
+  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/sales/invoice/${placedOrder}`} linkLabel="View invoice" />;
+
   if (items.length === 0) {
     return (
       <div className="max-w-lg mx-auto text-center py-24">

@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderPlacedNotice } from "@/components/shared/order-placed-notice";
 import {
   useState, useEffect,
   forwardRef, useImperativeHandle, useRef,
@@ -223,8 +224,11 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
     expectedTotal:   totals.total,
   }) : null;
 
-  const handleCardSuccess = (_orderNumber: string) => {
+  // The order is placed: say so while the orders page opens (the emptied cart would show "Nothing to checkout")
+  const [placedOrder, setPlacedOrder] = useState<string | null>(null);
+  const handleCardSuccess = (orderNumber: string) => {
     toast.success("Order placed successfully!");
+    setPlacedOrder(orderNumber);
     clearCart();
     router.push(`/admin/orders`);
   };
@@ -260,6 +264,8 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
     }
     stripeRef.current?.submit();
   };
+
+  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href="/admin/orders" linkLabel="Go to Orders" />;
 
   if (items.length === 0) {
     return (

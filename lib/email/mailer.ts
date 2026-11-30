@@ -271,3 +271,18 @@ export async function sendMail(opts: {
     throw err;
   }
 }
+
+/**
+ * sendMail that never throws: a failure is logged (and is in the Email Log)
+ * so the next email of the same event (e.g. the doctor's copy after the
+ * patient's) is still sent. Returns whether it went out.
+ */
+export async function sendMailQuietly(opts: Parameters<typeof sendMail>[0]): Promise<boolean> {
+  try {
+    const r = await sendMail(opts);
+    return !(r && typeof r === "object" && "blocked" in r);
+  } catch (err) {
+    console.error(`[mailer] "${opts.subject}" to ${opts.to} failed:`, err);
+    return false;
+  }
+}
