@@ -90,6 +90,7 @@ export async function wooFetch<T>(
   opts: WooRequestOptions = {},
 ): Promise<WooResponse<T>> {
   const { baseUrl, auth } = getConfig();
+  const storeKey  = process.env.WOO_STORE_API_KEY?.trim();
   const method    = opts.method ?? "GET";
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const retries   = method === "GET" ? (opts.retries ?? DEFAULT_GET_RETRIES) : 0;
@@ -106,6 +107,10 @@ export async function wooFetch<T>(
         method,
         headers: {
           ...(!opts.anonymous && { Authorization: auth }),
+          // Store API calls (guest cart): the key lets them through a site that
+          // keeps the Store API from logged-out visitors (WP plugin
+          // "Pronuvia Store Access", PRONUVIA_STORE_API_KEY in wp-config.php)
+          ...(opts.anonymous && storeKey && { "X-Pronuvia-Store-Key": storeKey }),
           Accept:        "application/json",
           ...(opts.body !== undefined && { "Content-Type": "application/json" }),
           ...opts.headers,
