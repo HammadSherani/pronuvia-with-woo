@@ -6,7 +6,7 @@ import { sendMail } from "@/lib/email/mailer";
 import { orderRefundEmail } from "@/lib/email/templates";
 import { reconcileOrderCommission } from "@/lib/commission/lines";
 import { addOwedToUser } from "@/lib/commission/adjustments";
-import { getWooRefund, REFUND_ID_KEY, updateWooOrder, type WooOrderDetail } from "@/lib/woo/orders";
+import { addWooOrderNote, getWooRefund, REFUND_ID_KEY, updateWooOrder, type WooOrderDetail } from "@/lib/woo/orders";
 import { commissionNet, CUTS_META_KEY, reviewManaged } from "./commission-review";
 import { recordCommissionEvent } from "./commission-history";
 import { rejectAwaitingCommission } from "./commission-cancel";
@@ -317,7 +317,7 @@ function alert(orderNumber: string, subject: string, text: string) {
 async function refundCard(refundId: string, opts: { first: boolean }): Promise<boolean> {
   const r = await prisma.orderRefund.findUniqueOrThrow({ where: { id: refundId } });
   if (r.stripeRefundId) return true;
-  const order = await prisma.order.findUniqueOrThrow({ where: { id: r.orderId }, select: { orderNumber: true, stripePaymentIntentId: true } });
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: r.orderId }, select: { orderNumber: true, stripePaymentIntentId: true, wooOrderId: true } });
   const amount = r.customerRefundAmount ?? 0;
   if (!order.stripePaymentIntentId || amount <= 0) return false;
 
@@ -333,6 +333,8 @@ async function refundCard(refundId: string, opts: { first: boolean }): Promise<b
       { idempotencyKey: `woo-refund-${r.orderId}-${r.wooRefundId ?? r.id}` },
     );
     await prisma.orderRefund.update({ where: { id: r.id }, data: { stripeRefundId: stripeRefund.id, stripeRefundError: null } });
+    // The WP order shows that the money went back to the card
+    await wooNote(order.wooOrderId, `Refunded $${amount.toFixed(2)} to the customer's card via Stripe (${stripeRefund.id}).`);
     return true;
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
@@ -340,10 +342,19 @@ async function refundCard(refundId: string, opts: { first: boolean }): Promise<b
   console.error(`[refunds] order ${order.orderNumber}: Stripe refund failed:`, error);
   await prisma.orderRefund.update({ where: { id: r.id }, data: { stripeRefundError: error } });
   if (opts.first) {
+    await wooNote(order.wooOrderId, `Card refund of $${amount.toFixed(2)} failed in Stripe: ${error}. It is tried again once a day; if it keeps failing, refund the card in the Stripe dashboard.`);
     await alert(order.orderNumber, `Order ${order.orderNumber}: Stripe refund failed, will retry`,
       `A $${amount.toFixed(2)} refund was made on order ${order.orderNumber} in WP admin, but Stripe did not take the card refund: ${error}. It is tried again once a day; if it keeps failing, refund the card in the Stripe dashboard.`);
   }
   return false;
+}
+
+/** A private note on the WP order (best effort: the refund itself is already recorded). */
+function wooNote(wooOrderId: number | null, text: string) {
+  if (!wooOrderId) return Promise.resolve();
+  return addWooOrderNote(wooOrderId, text, false)
+    .then(() => undefined)
+    .catch((e) => console.error(`[refunds] note on Woo order #${wooOrderId} not added:`, e));
 }
 
 /** Cron: card refunds from WP admin that Stripe did not take yet (last 30 days). */
