@@ -76,7 +76,9 @@ export default async function InvoicePage({ params }: Props) {
   // Only the owner's order is brought up to date with WP admin changes
   const owner = await prisma.order.findUnique({ where: { orderNumber }, select: { salesRepId: true } });
   if (!owner || owner.salesRepId !== session.userId) notFound();
-  await refreshOrderFromWoo({ orderNumber });
+  // Bring it up to date from WooCommerce, but don't keep the buyer waiting
+  // (right after checkout the order here is already current)
+  await Promise.race([refreshOrderFromWoo({ orderNumber }), new Promise((r) => setTimeout(r, 3000))]);
 
   const order = await prisma.order.findUnique({
     where:  { orderNumber },

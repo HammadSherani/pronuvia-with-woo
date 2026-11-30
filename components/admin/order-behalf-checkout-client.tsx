@@ -230,7 +230,7 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
     toast.success("Order placed successfully!");
     setPlacedOrder(orderNumber);
     clearCart();
-    router.push(`/admin/orders`);
+    router.push(`/admin/orders/by-number/${orderNumber}`);
   };
 
   useEffect(() => {
@@ -265,7 +265,7 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
     stripeRef.current?.submit();
   };
 
-  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href="/admin/orders" linkLabel="Go to Orders" />;
+  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/admin/orders/by-number/${placedOrder}`} linkLabel="View order" />;
 
   if (items.length === 0) {
     return (
