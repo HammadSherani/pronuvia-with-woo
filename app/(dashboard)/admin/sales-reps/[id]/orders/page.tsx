@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/db/prisma";
+import { orderCommissions, commissionTotals, TONE_CLASS } from "@/lib/commission/order-commission";
 import { notFound }             from "next/navigation";
 import Link                      from "next/link";
 import { requireAdmin }          from "@/lib/auth/dal";
@@ -47,7 +49,17 @@ export default async function SalesRepOrdersPage({ params, searchParams }: Props
 
   if (!rep) notFound();
 
-  const totalCommission = orders.reduce((s, o) => s + (o.salesRepCommissionAmount ?? 0), 0);
+  // Each order's commission as it really stands (rejected / refunded = $0,
+  // paid only once a payout paid it); the totals over all the rep's orders
+  const toRow = (o: { id: string; status: string; total: number; returnedTotal: number | null; salesRepCommissionReview: string | null; salesRepCommissionAmount: number; salesRepClawback: number | null }) =>
+    ({ ...o, review: o.salesRepCommissionReview, amount: o.salesRepCommissionAmount, clawback: o.salesRepClawback });
+  const all = await prisma.order.findMany({
+    where:  { salesRepId: id },
+    select: { id: true, status: true, total: true, returnedTotal: true, salesRepCommissionReview: true, salesRepCommissionAmount: true, salesRepClawback: true },
+  });
+  const allRows = all.map(toRow);
+  const allStates = await orderCommissions(id, "SALES_REP", allRows);
+  const totals = await commissionTotals(id, "SALES_REP", allRows, allStates);
 
   return (
     <div className="max-w-6xl">
@@ -84,11 +96,13 @@ export default async function SalesRepOrdersPage({ params, searchParams }: Props
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         {[
           { label: "Total Orders",      value: String(total) },
-          { label: "Total Revenue",     value: fmt(orders.reduce((s, o) => s + o.total, 0)) },
-          { label: "Total Commission",  value: fmt(totalCommission) },
+          { label: "Total Revenue",     value: fmt(totals.revenue) },
+          { label: "Total Commission",  value: fmt(totals.commission) },
+          { label: "Commission Paid",   value: fmt(totals.paid) },
+          { label: "To Be Paid",        value: fmt(totals.toBePaid) },
         ].map(({ label, value }) => (
           <div key={label} className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4">
             <p className="text-xs text-gray-400 mb-1">{label}</p>
@@ -171,10 +185,13 @@ export default async function SalesRepOrdersPage({ params, searchParams }: Props
                       <td className="px-4 py-3 font-semibold text-gray-800 text-xs">
                         {fmt(o.total)}
                       </td>
-                      <td className="px-4 py-3 text-xs text-emerald-700 font-medium">
-                        {fmt(o.salesRepCommissionAmount ?? 0)}
+                      <td className="px-4 py-3 text-xs font-medium">
+                        <span className={allStates.get(o.id)!.amount > 0 ? "text-emerald-700" : "text-gray-400"}>{fmt(allStates.get(o.id)!.amount)}</span>
                         <span className="text-gray-400 font-normal ml-1">
                           ({o.salesRepCommissionRate ?? 0}%)
+                        </span>
+                        <span className={`block w-fit mt-1 text-[10px] font-medium border px-1.5 py-0.5 rounded-full whitespace-nowrap ${TONE_CLASS[allStates.get(o.id)!.tone]}`}>
+                          {allStates.get(o.id)!.label}
                         </span>
                       </td>
                     </tr>

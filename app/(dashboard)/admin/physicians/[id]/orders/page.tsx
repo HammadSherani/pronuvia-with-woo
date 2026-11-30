@@ -1,3 +1,4 @@
+import { orderCommissions, commissionTotals, TONE_CLASS } from "@/lib/commission/order-commission";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -40,16 +41,20 @@ export default async function PhysicianOrdersPage({ params }: Props) {
       total: true,
       subtotal: true,
       physicianCommissionAmount: true,
-      commissionPaid: true,
+      physicianCommissionReview: true,
+      physicianClawback: true,
+      returnedTotal: true,
       items: true,
       createdAt: true,
     },
     orderBy: { createdAt: "desc" },
   });
 
-  const totalRevenue    = orders.reduce((s, o) => s + o.total, 0);
-  const totalCommission = orders.reduce((s, o) => s + o.physicianCommissionAmount, 0);
-  const paidCommission  = orders.filter(o => o.commissionPaid).reduce((s, o) => s + o.physicianCommissionAmount, 0);
+  // Each order's commission as it really stands (rejected / refunded = $0,
+  // paid only once a payout paid it), and the totals from the same
+  const rows   = orders.map((o) => ({ ...o, review: o.physicianCommissionReview, amount: o.physicianCommissionAmount, clawback: o.physicianClawback }));
+  const states = await orderCommissions(id, "PHYSICIAN", rows);
+  const totals = await commissionTotals(id, "PHYSICIAN", rows, states);
 
   return (
     <div className="max-w-5xl">
@@ -87,19 +92,19 @@ export default async function PhysicianOrdersPage({ params }: Props) {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <p className="text-xs text-gray-400 font-medium mb-1">Total Revenue</p>
-          <p className="text-xl font-bold text-gray-900">{fmt(totalRevenue)}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <p className="text-xs text-gray-400 font-medium mb-1">Total Commission</p>
-          <p className="text-xl font-bold text-emerald-600">{fmt(totalCommission)}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <p className="text-xs text-gray-400 font-medium mb-1">Commission Paid</p>
-          <p className="text-xl font-bold text-blue-600">{fmt(paidCommission)}</p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {[
+          { label: "Total Revenue",    value: totals.revenue,    cls: "text-gray-900",    hint: "Refunded / cancelled orders not counted" },
+          { label: "Total Commission", value: totals.commission, cls: "text-emerald-600", hint: "Approved and awaiting approval" },
+          { label: "Commission Paid",  value: totals.paid,       cls: "text-blue-600",    hint: "Paid in payouts" },
+          { label: "To Be Paid",       value: totals.toBePaid,   cls: "text-amber-600",   hint: "Approved, in Commission Payout" },
+        ].map((c) => (
+          <div key={c.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+            <p className="text-xs text-gray-400 font-medium mb-1">{c.label}</p>
+            <p className={`text-xl font-bold ${c.cls}`}>{fmt(c.value)}</p>
+            <p className="text-[11px] text-gray-400 mt-1">{c.hint}</p>
+          </div>
+        ))}
       </div>
 
       {/* Orders table */}
@@ -141,14 +146,12 @@ export default async function PhysicianOrdersPage({ params }: Props) {
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-emerald-600">
-                          {fmt(order.physicianCommissionAmount)}
+                        <span className={`font-semibold ${states.get(order.id)!.amount > 0 ? "text-emerald-600" : "text-gray-400"}`}>
+                          {fmt(states.get(order.id)!.amount)}
                         </span>
-                        {order.commissionPaid ? (
-                          <span className="text-[10px] font-medium text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">Paid</span>
-                        ) : (
-                          <span className="text-[10px] font-medium text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">Unpaid</span>
-                        )}
+                        <span className={`text-[10px] font-medium border px-1.5 py-0.5 rounded-full whitespace-nowrap ${TONE_CLASS[states.get(order.id)!.tone]}`}>
+                          {states.get(order.id)!.label}
+                        </span>
                       </div>
                     </td>
                     <td className="px-5 py-4">

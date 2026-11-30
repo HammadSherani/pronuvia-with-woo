@@ -208,6 +208,7 @@ export async function getSalesRepOrders(id: string, opts?: { skip?: number; take
         total: true, subtotal: true, shippingRate: true,
         paymentMethod: true, paymentStatus: true,
         salesRepCommissionRate: true, salesRepCommissionAmount: true,
+        salesRepCommissionReview: true, salesRepClawback: true, returnedTotal: true,
         shippingCarrier: true, trackingNumber: true,
         placedByAdmin: true,
         physician: { select: { firstName: true, lastName: true, nameOfPractice: true } },
