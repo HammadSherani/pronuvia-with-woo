@@ -14,24 +14,13 @@ export default async function BehalfCheckoutPage({ params }: Props) {
 
   const physician = await prisma.partneringPhysician.findUnique({
     where:  { id: physicianId, isApproved: ApprovalStatus.APPROVED },
-    select: {
-      id: true, firstName: true, lastName: true, email: true, phone: true,
-      addressOne: true, addressTwo: true, city: true, state: true, zipCode: true,
-    },
+    select: { id: true, firstName: true, lastName: true, email: true },
   });
   if (!physician) notFound();
 
-  const initialAddress = {
-    firstName: physician.firstName,
-    lastName:  physician.lastName,
-    phone:     physician.phone      ?? "",
-    address1:  physician.addressOne ?? "",
-    address2:  physician.addressTwo ?? "",
-    city:      physician.city       ?? "",
-    state:     physician.state      ?? "",
-    zip:       physician.zipCode    ?? "",
-    country:   "US",
-  };
+  // The address starts empty: orders usually ship to a patient, a different
+  // address each time (only the country is set)
+  const initialAddress = { country: "US" };
 
   return (
     <BehalfCheckoutClient

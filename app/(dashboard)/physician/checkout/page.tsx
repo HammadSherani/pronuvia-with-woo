@@ -9,36 +9,15 @@ export default async function PhysicianCheckoutPage() {
 
   const physician = await prisma.partneringPhysician.findUnique({
     where:  { id: session.userId },
-    select: {
-      email:         true,
-      firstName:     true,
-      lastName:      true,
-      phone:         true,
-      addressOne:    true,
-      addressTwo:    true,
-      city:          true,
-      state:         true,
-      zipCode:       true,
-      country:       true,
-    },
+    select: { email: true },
   });
 
-  const initialAddress = {
-    firstName: physician?.firstName  ?? "",
-    lastName:  physician?.lastName   ?? "",
-    phone:     physician?.phone      ?? "",
-    address1:  physician?.addressOne ?? "",
-    address2:  physician?.addressTwo ?? "",
-    city:      physician?.city       ?? "",
-    state:     physician?.state      ?? "",
-    zip:       physician?.zipCode    ?? "",
-    country:   physician?.country    ?? "US",
-  };
-
+  // The address starts empty every time: the doctor usually ships to a
+  // patient, a different address each order (only the country is set)
   return (
     <PhysicianCheckoutClient
       physicianEmail={physician?.email ?? session.email ?? ""}
-      initialAddress={initialAddress}
+      initialAddress={{ country: "US" }}
     />
   );
 }
