@@ -23,7 +23,7 @@ const COMMISSION_COLORS = ["#3DBFA4", "#5BB8D4"];
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("en-US", {
-    style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0,
+    style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(n);
 }
 

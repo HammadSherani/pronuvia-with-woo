@@ -9,7 +9,7 @@ import { CommissionByPhysician } from "@/components/sales/commission-by-physicia
 export const metadata = { title: "Dashboard – Pronuvia" };
 
 function fmtMoney(n: number) {
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const APPROVAL_STYLE: Record<string, { bg: string; color: string; label: string }> = {
