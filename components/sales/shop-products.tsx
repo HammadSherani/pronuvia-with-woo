@@ -50,7 +50,7 @@ function ProductCard({ product, basePath }: { product: Product; basePath: string
   const minPrice   = Math.min(...prices);
   const maxPrice   = Math.max(...prices);
   const priceLabel = variants.length > 1 && minPrice !== maxPrice
-    ? `${formatCurrency(maxPrice)} – ${formatCurrency(minPrice)}`
+    ? `${formatCurrency(minPrice)} – ${formatCurrency(maxPrice)}`
     : formatCurrency(unitPrice);
 
   function handleAddToCart() {

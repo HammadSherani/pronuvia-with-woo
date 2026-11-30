@@ -52,7 +52,7 @@ export default async function SalesOrdersPage({
     returnedTotal: true, salesRepClawback: true, salesRepCommissionReview: true,
     paymentMethod: true, paymentStatus: true,
     transactionId: true,
-    physicianId: true,
+    physicianId: true, placedByAdmin: true,
     physician: { select: { firstName: true, lastName: true } },
   };
 
@@ -77,7 +77,7 @@ export default async function SalesOrdersPage({
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-bold text-gray-800">Order</h1>
-          <p className="text-sm text-gray-500 mt-0.5">All orders you have placed</p>
+          <p className="text-sm text-gray-500 mt-0.5">Your own orders and your doctors' orders</p>
         </div>
         <div className="flex items-center gap-2">
           <SalesDownloadOrdersButton range={dr.range} from={dr.from} to={dr.to} />
@@ -232,6 +232,7 @@ export default async function SalesOrdersPage({
                         {o.physicianId ? (
                           <span className="text-xs text-indigo-600 font-medium">
                             {o.physician?.firstName} {o.physician?.lastName}
+                            {o.placedByAdmin && <span className="block text-[11px] text-gray-400 font-normal">entered by Pronuvia</span>}
                           </span>
                         ) : (
                           <span className="text-xs text-gray-500 font-medium">Myself</span>

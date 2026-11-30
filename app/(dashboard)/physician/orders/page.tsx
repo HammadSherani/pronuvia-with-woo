@@ -74,7 +74,7 @@ export default async function PhysicianOrdersPage({
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-bold text-gray-800">My Orders</h1>
-          <p className="text-sm text-gray-500 mt-0.5">All orders you have placed ({total} total)</p>
+          <p className="text-sm text-gray-500 mt-0.5">Your orders, including any placed for you by Pronuvia ({total} total)</p>
         </div>
         <div className="flex items-center gap-3">
           <DownloadOrdersButton range={dr.range} from={dr.from} to={dr.to} />

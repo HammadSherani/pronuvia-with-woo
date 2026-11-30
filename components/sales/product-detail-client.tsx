@@ -253,7 +253,7 @@ export function ProductDetailClient({ product, related, basePath = "/sales/shop"
 
           {/* Base price */}
           <p className="text-xl font-bold text-gray-900 mb-3">
-            {minPrice === maxPrice ? formatCurrency(minPrice) : `${formatCurrency(maxPrice)} – ${formatCurrency(minPrice)}`}
+            {minPrice === maxPrice ? formatCurrency(minPrice) : `${formatCurrency(minPrice)} – ${formatCurrency(maxPrice)}`}
           </p>
 
           {/* Notice */}
