@@ -42,7 +42,7 @@ export async function listOrders(opts?: { skip?: number; take?: number; status?:
     prisma.order.findMany({
       where: whereArg,
       select: {
-        id: true, orderNumber: true, status: true, total: true,
+        id: true, orderNumber: true, status: true, total: true, wooOrderId: true,
         items: true,
         subtotal: true, placedByAdmin: true, placedBySalesRep: true, commissionPaid: true,
         salesRepCommissionRate: true, salesRepCommissionAmount: true,
