@@ -264,10 +264,10 @@ export default async function AdminOrderDetailPage({ params }: Props) {
                   <span>Refunded: <strong>{fmtMoney(order.returnedTotal)}</strong></span>
                 )}
                 {(order.salesRepClawback ?? 0) > 0 && (
-                  <span>Rep clawback: <strong>−{fmtMoney(order.salesRepClawback!)}</strong></span>
+                  <span>Rep commission {order.salesRepCommissionPaidOutAt ? "clawed back" : "cut"}: <strong>−{fmtMoney(order.salesRepClawback!)}</strong></span>
                 )}
                 {(order.physicianClawback ?? 0) > 0 && (
-                  <span>Doctor clawback: <strong>−{fmtMoney(order.physicianClawback!)}</strong></span>
+                  <span>Doctor commission {order.physicianCommissionPaidOutAt ? "clawed back" : "cut"}: <strong>−{fmtMoney(order.physicianClawback!)}</strong></span>
                 )}
               </div>
               {order.returnReason && (
@@ -672,7 +672,9 @@ export default async function AdminOrderDetailPage({ params }: Props) {
                 <p className="text-xl font-bold text-[#5BB8D4]">{fmtMoney(order.salesRepCommissionAmount)}</p>
                 <p className="text-xs text-gray-400 mt-0.5">{order.salesRepCommissionRate}%</p>
                 {(order.salesRepClawback ?? 0) > 0 && (
-                  <p className="text-xs text-orange-500 font-medium mt-0.5">−{fmtMoney(order.salesRepClawback!)} clawed back</p>
+                  <p className="text-xs text-orange-500 font-medium mt-0.5">
+                    −{fmtMoney(order.salesRepClawback!)} {order.salesRepCommissionPaidOutAt ? "clawed back (taken off the next payout)" : "cut by the refund (not paid)"}
+                  </p>
                 )}
                 <CommissionReviewBadge review={order.salesRepCommissionReview} amount={order.salesRepCommissionAmount}
                   original={order.salesRepCommissionOriginal} note={reviewNote("salesRep")}
@@ -686,7 +688,9 @@ export default async function AdminOrderDetailPage({ params }: Props) {
                 <p className="text-xl font-bold text-[#8b5cf6]">{fmtMoney(order.physicianCommissionAmount)}</p>
                 <p className="text-xs text-gray-400 mt-0.5">{order.physicianCommissionRate}%</p>
                 {(order.physicianClawback ?? 0) > 0 && (
-                  <p className="text-xs text-orange-500 font-medium mt-0.5">−{fmtMoney(order.physicianClawback!)} clawed back</p>
+                  <p className="text-xs text-orange-500 font-medium mt-0.5">
+                    −{fmtMoney(order.physicianClawback!)} {order.physicianCommissionPaidOutAt ? "clawed back (taken off the next payout)" : "cut by the refund (not paid)"}
+                  </p>
                 )}
                 <CommissionReviewBadge review={order.physicianCommissionReview} amount={order.physicianCommissionAmount}
                   original={order.physicianCommissionOriginal} note={reviewNote("physician")}
@@ -754,10 +758,10 @@ export default async function AdminOrderDetailPage({ params }: Props) {
                         {((refund.salesRepClawback as number) > 0 || (refund.physicianClawback as number) > 0) && (
                           <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[10px] text-orange-500 font-medium">
                             {(refund.salesRepClawback as number) > 0 && (
-                              <span>Rep clawback: −{fmtMoney(refund.salesRepClawback as number)}</span>
+                              <span>Rep commission cut: −{fmtMoney(refund.salesRepClawback as number)}</span>
                             )}
                             {(refund.physicianClawback as number) > 0 && (
-                              <span>Dr clawback: −{fmtMoney(refund.physicianClawback as number)}</span>
+                              <span>Doctor commission cut: −{fmtMoney(refund.physicianClawback as number)}</span>
                             )}
                           </div>
                         )}
