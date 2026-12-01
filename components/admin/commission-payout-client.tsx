@@ -94,6 +94,8 @@ interface Props {
   notifyAllCount?: number;
   /** Old-site commission dated on or before 12/31/2025, checked by the admin first */
   needsReview?: NeedsReviewEntry[];
+  /** "YYYY-MM" of the month still running: its payouts get a "not finished" warning */
+  openPeriodKey?: string;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -223,17 +225,35 @@ function OrdersModal({
   );
 }
 
+// ── "Month not finished" warning ─────────────────────────────────────────────
+
+/** Amber box + "pay it now anyway" tick, shown before approving a payout of a month still running. */
+function UnfinishedMonthWarning({ text, checked, onChange }: { text: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs text-amber-800">
+      <p className="font-semibold mb-1">Month not finished</p>
+      <p className="mb-2.5">{text}</p>
+      <label className="flex items-center gap-2 font-semibold cursor-pointer">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 accent-amber-600" />
+        Pay it now anyway
+      </label>
+    </div>
+  );
+}
+
 // ── Approve / Reject modal ────────────────────────────────────────────────────
 
 function ActionModal({
-  row, action, onClose, onDone,
+  row, action, unfinished = false, onClose, onDone,
 }: {
-  row: PendingRow; action: "APPROVED" | "REJECTED"; onClose: () => void; onDone: (id: string) => void;
+  row: PendingRow; action: "APPROVED" | "REJECTED"; unfinished?: boolean; onClose: () => void; onDone: (id: string) => void;
 }) {
   const [note, setNote]         = useState("");
+  const [payEarly, setPayEarly] = useState(false);
   const [busy, startTransition] = useTransition();
   const period                  = parsePeriod(row.note, row.createdAt, row.periodKey);
   const isApprove               = action === "APPROVED";
+  const needsTick               = isApprove && unfinished && !payEarly;
 
   const handle = () => {
     startTransition(async () => {
@@ -261,6 +281,9 @@ function ActionModal({
             ? `Approve ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})?`
             : `Reject the ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})? Its commission will not be paid; any deduction in it moves to the next payout.`}
         </p>
+        {isApprove && unfinished && (
+          <UnfinishedMonthWarning text={`${period} is not finished yet. Its orders can still be refunded or cancelled, and more commission can still be approved for it, so it is normally paid after the month ends.`} checked={payEarly} onChange={setPayEarly} />
+        )}
         {isApprove && (
           <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-4 text-xs text-emerald-700 font-medium">
             The commission in this payout is marked paid and a PDF statement is emailed to {row.user.email}
@@ -283,7 +306,8 @@ function ActionModal({
             className="flex-1 py-2.5 text-sm font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">
             Cancel
           </button>
-          <button type="button" onClick={handle} disabled={busy}
+          <button type="button" onClick={handle} disabled={busy || needsTick}
+            title={needsTick ? "Tick \"Pay it now anyway\" first" : undefined}
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-bold text-white rounded-xl disabled:opacity-50 transition-colors ${
               isApprove ? "bg-emerald-500 hover:bg-emerald-600" : "bg-red-500 hover:bg-red-600"
             }`}>
@@ -332,10 +356,12 @@ function NotifyAllModal({ count, busy, onClose, onConfirm }: { count: number; bu
 // ── Bulk approve modal ────────────────────────────────────────────────────────
 
 function BulkApproveModal({
-  count, totalAmount, busy, onClose, onConfirm,
+  count, totalAmount, unfinishedCount = 0, unfinishedLabel = "", busy, onClose, onConfirm,
 }: {
-  count: number; totalAmount: number; busy: boolean; onClose: () => void; onConfirm: () => void;
+  count: number; totalAmount: number; unfinishedCount?: number; unfinishedLabel?: string; busy: boolean; onClose: () => void; onConfirm: () => void;
 }) {
+  const [payEarly, setPayEarly] = useState(false);
+  const needsTick = unfinishedCount > 0 && !payEarly;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
@@ -350,12 +376,20 @@ function BulkApproveModal({
           <span className="font-semibold text-emerald-600">{fmt(totalAmount)}</span>?
           The commission in each payout is marked paid and its statement is emailed.
         </p>
+        {unfinishedCount > 0 && (
+          <UnfinishedMonthWarning
+            text={`${unfinishedCount} of the selected payouts ${unfinishedCount === 1 ? "is" : "are"} for ${unfinishedLabel}, which is not finished yet. Its orders can still be refunded or cancelled, and more commission can still be approved for it, so it is normally paid after the month ends.`}
+            checked={payEarly}
+            onChange={setPayEarly}
+          />
+        )}
         <div className="flex gap-3">
           <button type="button" onClick={onClose} disabled={busy}
             className="flex-1 py-2.5 text-sm font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors disabled:opacity-50">
             Cancel
           </button>
-          <button type="button" onClick={onConfirm} disabled={busy}
+          <button type="button" onClick={onConfirm} disabled={busy || needsTick}
+            title={needsTick ? "Tick \"Pay it now anyway\" first" : undefined}
             className="flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-xl disabled:opacity-50 transition-colors">
             {busy
               ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -424,7 +458,7 @@ function TablePagination({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function CommissionPayoutClient({ pending: initialPending, rejected, currentMonth, rejectedCommission, monthLabel, locked = false, testAccounts = [], notifyAllCount = 0, needsReview = [] }: Props) {
+export function CommissionPayoutClient({ pending: initialPending, rejected, currentMonth, rejectedCommission, monthLabel, locked = false, testAccounts = [], notifyAllCount = 0, needsReview = [], openPeriodKey }: Props) {
   const [pending,      setPending]     = useState(initialPending);
   const [selected,     setSelected]    = useState<Set<string>>(new Set());
   const [bulkModal,    setBulkModal]   = useState(false);
@@ -446,6 +480,8 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
   const hasBank       = (r: PendingRow) => bankDetailsComplete(r.user);
   // Locked, except for the test accounts
   const rowLocked     = (r: PendingRow) => locked && !testAccounts.includes(r.user.email.trim().toLowerCase());
+  // The payout's month is still running (orders can still be refunded, more commission approved)
+  const unfinished    = (r: PendingRow) => !!openPeriodKey && !!r.periodKey && r.periodKey >= openPeriodKey;
   const bankRows      = pending.filter((r) => hasBank(r) && r.amount > 0 && !rowLocked(r));
   const allBankSel    = bankRows.length > 0 && bankRows.every((r) => selected.has(r.id));
   const someSel       = selected.size > 0 && !allBankSel;
@@ -640,7 +676,15 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                           <RoleBadge role={row.userRole} />
                         </td>
                         {/* Period */}
-                        <td className="px-5 py-3.5 text-xs font-medium text-gray-600">{period}</td>
+                        <td className="px-5 py-3.5 text-xs font-medium text-gray-600">
+                          {period}
+                          {unfinished(row) && (
+                            <span className="block mt-1 w-fit px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded"
+                              title="This month is still running: its orders can still be refunded or cancelled">
+                              Month not finished
+                            </span>
+                          )}
+                        </td>
                         {/* Bank */}
                         <td className="px-5 py-3.5">
                           {rowHasBank ? (
@@ -954,6 +998,8 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
         <BulkApproveModal
           count={selected.size}
           totalAmount={selectedTotal}
+          unfinishedCount={selectedRows.filter(unfinished).length}
+          unfinishedLabel={[...new Set(selectedRows.filter(unfinished).map((r) => parsePeriod(r.note, r.createdAt, r.periodKey)))].join(" / ")}
           busy={bulkBusy}
           onClose={() => setBulkModal(false)}
           onConfirm={handleBulkApprove}
@@ -974,6 +1020,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
         <ActionModal
           row={actionModal.row}
           action={actionModal.action}
+          unfinished={unfinished(actionModal.row)}
           onClose={() => setActionModal(null)}
           onDone={removeRow}
         />

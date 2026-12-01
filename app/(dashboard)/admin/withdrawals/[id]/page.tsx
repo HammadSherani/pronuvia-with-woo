@@ -7,6 +7,7 @@ import { payoutsLockedFor } from "@/lib/withdrawals/lock";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { formatDate, formatMonthYear } from "@/lib/utils/timezone";
 import { getPayoutStatementOrders } from "@/lib/withdrawals/statement";
+import { periodKeyOf } from "@/lib/commission/lines";
 
 export const metadata = { title: "Withdrawal Orders – Pronuvia Admin" };
 
@@ -166,6 +167,7 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
               userEmail={user?.email ?? ""}
               period={period}
               locked={payoutsLockedFor(user?.email)}
+              unfinished={!!request.periodKey && request.periodKey >= periodKeyOf(new Date())}
             />
           )}
           {request.status === "APPROVED" && (

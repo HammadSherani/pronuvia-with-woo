@@ -13,17 +13,21 @@ interface Props {
   period:    string;
   /** PAYOUTS_LOCKED: Approve is off (see lib/withdrawals/lock) */
   locked?:   boolean;
+  /** The payout's month is still running: approving asks for an extra tick */
+  unfinished?: boolean;
 }
 
 function fmt(n: number) {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
-export function WithdrawalDetailActions({ requestId, amount, userName, userEmail, period, locked = false }: Props) {
+export function WithdrawalDetailActions({ requestId, amount, userName, userEmail, period, locked = false, unfinished = false }: Props) {
   const router = useRouter();
   const [modal, setModal] = useState<"APPROVED" | "REJECTED" | null>(null);
   const [note,  setNote]  = useState("");
   const [busy, start]     = useTransition();
+  const [payEarly, setPayEarly] = useState(false);
+  const needsTick = modal === "APPROVED" && unfinished && !payEarly;
 
   const handle = (action: "APPROVED" | "REJECTED") => {
     start(async () => {
@@ -78,9 +82,19 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
                 ? `Approve ${fmt(amount)} commission payout for ${userName} (${period})?`
                 : `Reject the ${fmt(amount)} commission request for ${userName}?`}
             </p>
+            {modal === "APPROVED" && unfinished && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs text-amber-800">
+                <p className="font-semibold mb-1">Month not finished</p>
+                <p className="mb-2.5">{period} is not finished yet. Its orders can still be refunded or cancelled, and more commission can still be approved for it, so it is normally paid after the month ends.</p>
+                <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                  <input type="checkbox" checked={payEarly} onChange={(e) => setPayEarly(e.target.checked)} className="w-4 h-4 accent-amber-600" />
+                  Pay it now anyway
+                </label>
+              </div>
+            )}
             {modal === "APPROVED" && (
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-4 text-xs text-emerald-700 font-medium">
-                Commission balance will be deducted and a PDF statement will be emailed to {userEmail}
+                The commission in this payout is marked paid and a PDF statement is emailed to {userEmail}
               </div>
             )}
             <div className="mb-5">
@@ -98,7 +112,7 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => { setModal(null); setNote(""); }}
+                onClick={() => { setModal(null); setNote(""); setPayEarly(false); }}
                 disabled={busy}
                 className="flex-1 py-2.5 text-sm font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors"
               >
@@ -107,7 +121,8 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
               <button
                 type="button"
                 onClick={() => handle(modal)}
-                disabled={busy}
+                disabled={busy || needsTick}
+                title={needsTick ? "Tick \"Pay it now anyway\" first" : undefined}
                 className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-bold text-white rounded-xl disabled:opacity-50 transition-colors ${
                   modal === "APPROVED" ? "bg-emerald-500 hover:bg-emerald-600" : "bg-red-500 hover:bg-red-600"
                 }`}

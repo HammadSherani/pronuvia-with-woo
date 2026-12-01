@@ -7,7 +7,7 @@ import { getCurrentPeriod } from "@/lib/withdrawals/monthly";
 import { wpAdmin } from "@/lib/woo/admin-links";
 import { payoutsLocked, payoutTestAccounts } from "@/lib/withdrawals/lock";
 import { countUsersToNotify } from "@/actions/admin/notify-bank";
-import { periodLabel } from "@/lib/commission/lines";
+import { periodLabel, periodKeyOf } from "@/lib/commission/lines";
 import type { NeedsReviewEntry } from "@/components/admin/needs-review-section";
 
 export const metadata = { title: "Commission Payout – Pronuvia Admin" };
@@ -466,6 +466,7 @@ export default async function CommissionPayoutPage() {
         testAccounts={payoutTestAccounts()}
         notifyAllCount={await countUsersToNotify()}
         needsReview={needsReview}
+        openPeriodKey={periodKeyOf(new Date())}
       />
     </div>
   );
