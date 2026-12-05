@@ -9,6 +9,7 @@ import { AddressFields, type AddressData, EMPTY_ADDRESS } from "@/components/sha
 import { State, Country } from "country-state-city";
 import { formatDateLong } from "@/lib/utils/timezone";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
+import { BankDetailsFields } from "@/components/shared/bank-details-fields";
 
 const SPECIALTIES = [
   "Cardiology","Dermatology","Endocrinology","Family Medicine","Gastroenterology",
@@ -151,12 +152,12 @@ function ViewMode({ p, onEdit }: { p: Physician; onEdit: () => void }) {
 
       <Section title="Bank Details">
         <InfoRow label="Bank Name"       value={p.bankName} />
-        <InfoRow label="Account Name"    value={p.bankAccountName} />
+        <InfoRow label="Account Holder Name" value={p.bankAccountName} />
         <InfoRow label="Account Number"  value={p.bankAccountNumber} />
         <InfoRow label="Account Type" value={bankAccountTypeLabel(p.bankAccountType)} />
         <InfoRow label="Personal / Business" value={bankOwnershipLabel(p.bankOwnershipType)} />
-        <InfoRow label="SWIFT (for International)" value={p.swiftCode} />
         <InfoRow label="Routing Number"  value={p.routingNumber} />
+        <InfoRow label="SWIFT (for International)" value={p.swiftCode} />
       </Section>
 
       <Section title="Commission">
@@ -176,8 +177,6 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
   const submitKeepingValues = useKeepValuesSubmit(action);
   const router = useRouter();
   const [specialties, setSpecialties] = useState<string[]>(p.fieldsOfSpeciality ?? []);
-  const [accountNumber, setAccountNumber]         = useState(p.bankAccountNumber ?? "");
-  const [confirmAccountNumber, setConfirmAccountNumber] = useState(p.bankAccountNumber ?? "");
   const [accountMismatch, setAccountMismatch]     = useState(false);
 
   const [addrData, setAddrData] = useState<AddressData>(() => {
@@ -216,16 +215,6 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
 
   function toggle(s: string) {
     setSpecialties((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
-  }
-
-  function handleAccountChange(val: string) {
-    setAccountNumber(val);
-    setAccountMismatch(confirmAccountNumber.length > 0 && val !== confirmAccountNumber);
-  }
-
-  function handleConfirmChange(val: string) {
-    setConfirmAccountNumber(val);
-    setAccountMismatch(val !== accountNumber);
   }
 
   return (
@@ -373,63 +362,7 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
       {/* ── Bank Details ── */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
         <h2 className="text-sm font-semibold text-gray-700 pb-3 border-b border-gray-100">Bank Details</h2>
-        <p className="text-xs text-gray-400">Used for commission payouts. All fields are optional.</p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Bank Name">
-            <input name="bankName" defaultValue={p.bankName ?? ""} placeholder="e.g. Chase Bank" className={inp} />
-          </Field>
-          <Field label="Account Holder Name">
-            <input name="bankAccountName" defaultValue={p.bankAccountName ?? ""} placeholder="Name on account" className={inp} />
-          </Field>
-        </div>
-
-        <Field label="Account Number">
-          <input
-            name="bankAccountNumber"
-            value={accountNumber}
-            onChange={(ev) => handleAccountChange(ev.target.value)}
-            placeholder="Account number"
-            className={inp}
-          />
-        </Field>
-
-        <Field
-          label="Confirm Account Number"
-          error={accountMismatch ? "Account numbers do not match" : undefined}
-        >
-          <input
-            value={confirmAccountNumber}
-            onChange={(ev) => handleConfirmChange(ev.target.value)}
-            placeholder="Re-enter account number"
-            className={accountMismatch ? inpErr : inp}
-          />
-        </Field>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Account Type *" error={e.bankAccountType?.[0]}>
-            <select name="bankAccountType" required defaultValue={p.bankAccountType ?? ""} className={e.bankAccountType ? inpErr : inp}>
-              <option value="">Select checking or savings</option>
-              <option value="CHECKING">Checking</option>
-              <option value="SAVINGS">Savings</option>
-            </select>
-          </Field>
-          <Field label="Personal or Business *" error={e.bankOwnershipType?.[0]}>
-            <select name="bankOwnershipType" required defaultValue={p.bankOwnershipType ?? ""} className={e.bankOwnershipType ? inpErr : inp}>
-              <option value="">Select personal or business</option>
-              <option value="PERSONAL">Personal</option>
-              <option value="BUSINESS">Business</option>
-            </select>
-          </Field>
-        </div>
-
-        <Field label="SWIFT (for International)">
-          <input name="swiftCode" defaultValue={p.swiftCode ?? ""} placeholder="e.g. CHASUS33" className={inp} />
-        </Field>
-
-        <Field label="Routing Number">
-          <input name="routingNumber" defaultValue={p.routingNumber ?? ""} placeholder="e.g. 021000021" className={inp} />
-        </Field>
+        <BankDetailsFields defaults={p} errors={e} onMismatchChange={setAccountMismatch} />
       </div>
 
       {/* Bottom action bar */}
@@ -438,7 +371,7 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
           className="px-5 py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors">
           Cancel
         </button>
-        <button type="submit" disabled={pending}
+        <button type="submit" disabled={pending || accountMismatch}
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-gray-900 hover:bg-gray-700 rounded-lg disabled:opacity-50 transition-colors">
           {pending && <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
           {pending ? "Saving…" : "Save Changes"}

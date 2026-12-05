@@ -1,6 +1,7 @@
 "use client";
 
 import { BankTypeFields } from "@/components/admin/bank-type-fields";
+import { BANK_REQUIRED_NOTE } from "@/lib/bank/labels";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -67,6 +68,9 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
       if (successRedirect) router.push(successRedirect);
     } else if (state.message && !state.errors) {
       toast.error(state.message);
+    } else if (state.errors) {
+      const firstError = Object.values(state.errors).flat()[0];
+      if (firstError) toast.error(String(firstError));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -264,42 +268,49 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
       {/* ── Payout Info ── */}
       <div className={sec}>
         <p className={head}>Payout / Bank Details</p>
+        <p className="text-xs text-gray-400 -mt-2 mb-4">{BANK_REQUIRED_NOTE} Account and routing numbers are digits only (routing number: 9 digits).</p>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <label className={lbl}>Bank Name</label>
-            <input name="bankName" className={icls()} placeholder="e.g. Chase Bank" defaultValue={defaults?.bankName} />
+            <label className={lbl}>Bank Name *</label>
+            <input name="bankName" className={icls(e.bankName?.[0])} placeholder="e.g. Chase Bank" defaultValue={defaults?.bankName} />
+            <FE msg={e.bankName?.[0]} />
           </div>
           <div>
-            <label className={lbl}>SWIFT (for International)</label>
-            <input name="swiftCode" className={icls()} placeholder="e.g. CHASUS33" defaultValue={defaults?.swiftCode} />
+            <label className={lbl}>Account Holder Name *</label>
+            <input name="bankAccountName" className={icls(e.bankAccountName?.[0])} placeholder="Name on account" defaultValue={defaults?.bankAccountName} />
+            <FE msg={e.bankAccountName?.[0]} />
           </div>
         </div>
-        <div className="mb-4">
-          <label className={lbl}>Account Name</label>
-          <input name="bankAccountName" className={icls()} placeholder="John Smith" defaultValue={defaults?.bankAccountName} />
-        </div>
-        <BankTypeFields
-          className="grid grid-cols-2 gap-4 mb-4" labelClass={lbl} selectClass={icls()}
-          defaultAccountType={defaults?.bankAccountType} defaultOwnership={defaults?.bankOwnershipType}
-        />
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <label className={lbl}>Account Number</label>
-            <input name="bankAccountNumber" className={icls(accNumError)} placeholder="000000000"
+            <label className={lbl}>Account Number *</label>
+            <input name="bankAccountNumber" inputMode="numeric" autoComplete="off" className={icls(accNumError || e.bankAccountNumber?.[0])} placeholder="Digits only"
               value={accNum} onChange={(e) => onAccNumChange(e.target.value)} />
+            <FE msg={e.bankAccountNumber?.[0]} />
           </div>
           <div>
-            <label className={lbl}>Confirm Account Number</label>
-            <input className={icls(accNumError)} placeholder="Re-enter account number"
+            <label className={lbl}>Confirm Account Number *</label>
+            <input inputMode="numeric" autoComplete="off" className={icls(accNumError)} placeholder="Re-enter account number"
               value={confirmAccNum} onChange={(e) => onConfirmChange(e.target.value)} />
             {accNumError && <p className="text-xs text-red-500 mt-1">{accNumError}</p>}
           </div>
         </div>
-        <div>
-          <label className={lbl}>Routing Number</label>
-          <input name="routingNumber" className={icls()} placeholder="e.g. 021000021"
-            defaultValue={defaults?.routingNumber} />
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label className={lbl}>Routing Number *</label>
+            <input name="routingNumber" inputMode="numeric" autoComplete="off" className={icls(e.routingNumber?.[0])} placeholder="9 digits, e.g. 021000021"
+              defaultValue={defaults?.routingNumber} />
+            <FE msg={e.routingNumber?.[0]} />
+          </div>
+          <div>
+            <label className={lbl}>SWIFT (for International)</label>
+            <input name="swiftCode" className={icls()} placeholder="Optional, e.g. CHASUS33" defaultValue={defaults?.swiftCode} />
+          </div>
         </div>
+        <BankTypeFields
+          className="grid grid-cols-2 gap-4" labelClass={lbl} selectClass={icls()} errorClass={icls("x")} errors={e}
+          defaultAccountType={defaults?.bankAccountType} defaultOwnership={defaults?.bankOwnershipType}
+        />
       </div>
 
       {/* ── Actions ── */}

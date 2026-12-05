@@ -71,7 +71,7 @@ async function usersToNotify(): Promise<{ userId: string; userRole: PayoutRole }
   });
   const docIds = [...new Set(pending.filter((p) => p.userRole === "PHYSICIAN").map((p) => p.userId))];
   const repIds = [...new Set(pending.filter((p) => p.userRole === "SALES_REP").map((p) => p.userId))];
-  const bank = { bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true } as const;
+  const bank = { bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true, bankNotifyRequested: true } as const;
   const [docs, reps] = await Promise.all([
     docIds.length ? prisma.partneringPhysician.findMany({ where: { id: { in: docIds } }, select: { id: true, ...bank } }) : [],
     repIds.length ? prisma.salesRepresentative.findMany({ where: { id: { in: repIds } }, select: { id: true, ...bank } }) : [],

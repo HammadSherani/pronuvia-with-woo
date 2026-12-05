@@ -152,13 +152,13 @@ export default async function CommissionPayoutPage() {
     allRepIds.length
       ? prisma.salesRepresentative.findMany({
           where:  { id: { in: allRepIds } },
-          select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true },
+          select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true, bankNotifyRequested: true },
         })
       : [],
     allDocIds.length
       ? prisma.partneringPhysician.findMany({
           where:  { id: { in: allDocIds } },
-          select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true },
+          select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true, bankNotifyRequested: true },
         })
       : [],
     // A payout's orders are its commission lines (shown on its detail page)
@@ -188,7 +188,7 @@ export default async function CommissionPayoutPage() {
   }
 
   // ── Build PENDING PAYOUT rows (previous months) ───────────────────────────
-  type UserInfo = { firstName: string; lastName: string; email: string; bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null; bankAccountType: string | null; bankOwnershipType: string | null; bankNotifyRequested: boolean };
+  type UserInfo = { firstName: string; lastName: string; email: string; bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null; bankAccountType: string | null; bankOwnershipType: string | null; routingNumber: string | null; bankNotifyRequested: boolean };
 
   const pending = pendingWithdrawals.flatMap((r) => {
     const user = r.userRole === "PHYSICIAN" ? docMap.get(r.userId) : repMap.get(r.userId);
@@ -394,10 +394,10 @@ export default async function CommissionPayoutPage() {
   const missingReps = [...repRejectedMap.keys()].filter((id) => !repMap.has(id));
   const missingDocs = [...docRejectedMap.keys()].filter((id) => !docMap.has(id));
   if (missingReps.length) {
-    for (const r of await prisma.salesRepresentative.findMany({ where: { id: { in: missingReps } }, select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true } })) repMap.set(r.id, r);
+    for (const r of await prisma.salesRepresentative.findMany({ where: { id: { in: missingReps } }, select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true, bankNotifyRequested: true } })) repMap.set(r.id, r);
   }
   if (missingDocs.length) {
-    for (const d of await prisma.partneringPhysician.findMany({ where: { id: { in: missingDocs } }, select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true } })) docMap.set(d.id, d);
+    for (const d of await prisma.partneringPhysician.findMany({ where: { id: { in: missingDocs } }, select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true, bankNotifyRequested: true } })) docMap.set(d.id, d);
   }
 
   const rejectedCommission: RejectedCommissionEntry[] = [
@@ -435,7 +435,7 @@ export default async function CommissionPayoutPage() {
   });
   const reviewRepIds = [...new Set(reviewLines.filter((l) => l.userRole === "SALES_REP" && !repMap.has(l.userId)).map((l) => l.userId))];
   const reviewDocIds = [...new Set(reviewLines.filter((l) => l.userRole === "PHYSICIAN" && !docMap.has(l.userId)).map((l) => l.userId))];
-  const bankFields = { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true } as const;
+  const bankFields = { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true, bankNotifyRequested: true } as const;
   if (reviewRepIds.length) for (const r of await prisma.salesRepresentative.findMany({ where: { id: { in: reviewRepIds } }, select: bankFields })) repMap.set(r.id, r);
   if (reviewDocIds.length) for (const d of await prisma.partneringPhysician.findMany({ where: { id: { in: reviewDocIds } }, select: bankFields })) docMap.set(d.id, d);
   const reviewByUser = new Map<string, NeedsReviewEntry>();

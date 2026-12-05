@@ -1,6 +1,6 @@
 ﻿"use server";
 
-import { parseBankAccountType, parseBankOwnershipType } from "@/lib/bank/labels";
+import { parseBankAccountType, parseBankOwnershipType, bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -110,7 +110,11 @@ export async function adminCreatePhysician(
     }
   }
 
-  const { salesRepId, password, confirmPassword: _confirmPassword, ...rest } = validated.data;
+  // Bank details: one rule for every form (lib/bank/labels)
+  const bankErrors = bankFieldErrors(validated.data);
+  if (bankErrors) return { errors: bankErrors, values: strValues };
+
+  const { salesRepId, password, confirmPassword: _confirmPassword, ...rest } = normalizeBank(validated.data);
 
   // Determine approval status from which submit button was clicked
   const approvalAction = formData.get("approvalAction") as string;
@@ -291,13 +295,16 @@ export async function updatePhysician(
     return { errors: { loginId: ["This Login ID is already in use."] } };
   }
 
+  const bankErrors = bankFieldErrors(validated.data);
+  if (bankErrors) return { errors: bankErrors };
+
   const salesRepIdToSet = (formData.get("salesRepId") as string)?.trim() || null;
 
   try {
     await prisma.partneringPhysician.update({
       where: { id },
       data: {
-        ...validated.data,
+        ...normalizeBank(validated.data),
         salesRepId: salesRepIdToSet,
       },
     });

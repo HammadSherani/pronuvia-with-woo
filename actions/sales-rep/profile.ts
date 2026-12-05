@@ -6,6 +6,7 @@ import { requireSalesRep } from "@/lib/auth/dal";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { revalidatePath } from "next/cache";
 import { scheduleWooCustomerSync } from "@/lib/woo/customers";
+import { bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
 
 const ProfileSchema = z.object({
   firstName:       z.string().min(1, "First name is required"),
@@ -67,7 +68,11 @@ export async function updateSalesRepProfile(
     return { errors: z.flattenError(validated.error).fieldErrors };
   }
 
-  const { firstName, lastName, ...rest } = validated.data;
+  // Bank details: one rule for every form (lib/bank/labels)
+  const bankErrors = bankFieldErrors(validated.data);
+  if (bankErrors) return { errors: bankErrors };
+
+  const { firstName, lastName, ...rest } = normalizeBank(validated.data);
 
   try {
     await prisma.salesRepresentative.update({
@@ -118,14 +123,15 @@ export async function updateSalesRepBankDetails(
   };
 
   const validated = BankOnlySchema.safeParse(raw);
-  if (!validated.success) {
-    return { errors: z.flattenError(validated.error).fieldErrors };
+  const bankErrors = bankFieldErrors(raw as never);
+  if (!validated.success || bankErrors) {
+    return { errors: { ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors), ...bankErrors } };
   }
 
   try {
     await prisma.salesRepresentative.update({
       where: { id: session.userId },
-      data: { ...validated.data, bankNotifyRequested: false },
+      data: { ...normalizeBank(validated.data), bankNotifyRequested: false },
     });
     return { success: true, message: "Bank details saved." };
   } catch (err) {

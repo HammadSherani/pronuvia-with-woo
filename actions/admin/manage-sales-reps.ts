@@ -1,7 +1,7 @@
 ﻿"use server";
 
 import { pendingCommissionByUser } from "@/lib/commission/lines";
-import { parseBankAccountType, parseBankOwnershipType } from "@/lib/bank/labels";
+import { parseBankAccountType, parseBankOwnershipType, bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -70,8 +70,11 @@ export async function createSalesRep(
 
   const validated = CreateSalesRepSchema.safeParse(parseCreate(formData));
   if (!validated.success) return { errors: z.flattenError(validated.error).fieldErrors };
+  // Bank details: one rule for every form (lib/bank/labels)
+  const bankErrorsNew = bankFieldErrors(validated.data);
+  if (bankErrorsNew) return { errors: bankErrorsNew };
 
-  const data = validated.data;
+  const data = normalizeBank(validated.data);
 
   const exists = await prisma.salesRepresentative.findUnique({ where: { email: data.email } });
   if (exists) return { errors: { email: ["A sales rep with this email already exists."] } };
@@ -140,11 +143,13 @@ export async function updateSalesRep(
 
   const validated = UpdateSalesRepSchema.safeParse(parseUpdate(formData));
   if (!validated.success) return { errors: z.flattenError(validated.error).fieldErrors };
+  const bankErrors = bankFieldErrors(validated.data);
+  if (bankErrors) return { errors: bankErrors };
 
   const existing = await prisma.salesRepresentative.findUnique({ where: { id } });
   if (!existing) return { message: "Sales representative not found." };
 
-  const data = validated.data;
+  const data = normalizeBank(validated.data);
 
   if (data.email && data.email !== existing.email) {
     const taken = await prisma.salesRepresentative.findUnique({ where: { email: data.email } });
