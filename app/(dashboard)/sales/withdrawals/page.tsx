@@ -31,7 +31,8 @@ export default async function SalesWithdrawalsPage({
       select: { bankName: true },
     }),
     Promise.all([
-      prisma.withdrawRequest.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }),
+      // Newest payout first, by the day it was approved (snapshotAt)
+      prisma.withdrawRequest.findMany({ where, orderBy: [{ snapshotAt: "desc" }, { createdAt: "desc" }], skip, take }),
       prisma.withdrawRequest.count({ where }),
     ]),
   ]);
@@ -111,7 +112,7 @@ export default async function SalesWithdrawalsPage({
                 {requests.map((r) => (
                   <tr key={r.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="px-5 py-4 text-xs text-gray-400 whitespace-nowrap">
-                      {formatDate(r.createdAt)}
+                      {formatDate(r.snapshotAt ?? r.createdAt)}
                     </td>
                     <td className="px-5 py-4">
                       <span className="font-bold text-sm text-emerald-600">

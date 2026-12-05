@@ -106,8 +106,15 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
             )}
             <div className="mb-5">
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-                Admin Note <span className="normal-case font-normal text-gray-400">(optional)</span>
+                {modal === "APPROVED"
+                  ? <>Note to {userName} <span className="normal-case font-normal text-gray-400">(optional)</span></>
+                  : <>Reason <span className="normal-case font-normal text-gray-400">(optional, only admins see it)</span></>}
               </label>
+              {modal === "APPROVED" && (
+                <p className="text-[11px] text-gray-400 -mt-1 mb-1.5">
+                  {userName} will see this note under Payout Comments in their Payout History.
+                </p>
+              )}
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}

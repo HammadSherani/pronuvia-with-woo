@@ -304,8 +304,15 @@ function ActionModal({
         )}
         <div className="mb-5">
           <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-            Admin Note <span className="normal-case font-normal text-gray-400">(optional)</span>
+            {isApprove
+              ? <>Note to the {row.userRole === "PHYSICIAN" ? "doctor" : "Medical Rep"} <span className="normal-case font-normal text-gray-400">(optional)</span></>
+              : <>Reason <span className="normal-case font-normal text-gray-400">(optional, only admins see it)</span></>}
           </label>
+          {isApprove && (
+            <p className="text-[11px] text-gray-400 -mt-1 mb-1.5">
+              {row.user.firstName} {row.user.lastName} will see this note under Payout Comments in their Payout History.
+            </p>
+          )}
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -982,7 +989,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Period</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Amount</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Rejected On</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Admin Note</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
