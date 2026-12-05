@@ -26,7 +26,7 @@ const check = (name: string, pass: boolean, detail: unknown = "") => { if (!pass
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
 // ── fixtures ──
-const bank = { bankName: "Test Bank", bankAccountNumber: "123456789", bankAccountName: "Test", bankAccountType: "CHECKING" as const, bankOwnershipType: "PERSONAL" as const };
+const bank = { bankName: "Test Bank", bankAccountNumber: "123456789", bankAccountName: "Test", routingNumber: "021000021", bankAccountType: "CHECKING" as const, bankOwnershipType: "PERSONAL" as const };
 // leftovers of an interrupted run
 await prisma.partneringPhysician.deleteMany({ where: { email: { in: [`spec-doc${TAG}`, `spec-doc2${TAG}`] } } });
 await prisma.salesRepresentative.deleteMany({ where: { email: `spec-rep${TAG}` } });
