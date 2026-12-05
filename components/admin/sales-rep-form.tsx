@@ -1,6 +1,7 @@
 "use client";
 
 import { BankTypeFields } from "@/components/admin/bank-type-fields";
+import { addressLabels } from "@/components/shared/address-fields";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -174,7 +175,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
               onChange={e => setBilling(p => ({ ...p, city: e.target.value }))} />
           </div>
           <div>
-            <label className={lbl}>ZIP Code</label>
+            <label className={lbl}>{addressLabels(billing.country).postcode}</label>
             <input className={icls()} placeholder="90001" value={billing.zipCode}
               onChange={e => setBilling(p => ({ ...p, zipCode: e.target.value }))} />
           </div>
@@ -191,7 +192,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
             </select>
           </div>
           <div>
-            <label className={lbl}>State / Province</label>
+            <label className={lbl}>{addressLabels(billing.country).region}</label>
             {billingStates.length > 0 ? (
               <select className={icls()} value={billing.state}
                 onChange={e => setBilling(p => ({ ...p, state: e.target.value }))}>
@@ -201,7 +202,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
                 ))}
               </select>
             ) : (
-              <input className={icls()} placeholder="State / Province" value={billing.state}
+              <input className={icls()} placeholder={addressLabels(billing.country).region} value={billing.state}
                 onChange={e => setBilling(p => ({ ...p, state: e.target.value }))} />
             )}
           </div>
@@ -227,7 +228,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
               onChange={e => setShipping(p => ({ ...p, city: e.target.value }))} />
           </div>
           <div>
-            <label className={lbl}>ZIP Code</label>
+            <label className={lbl}>{addressLabels(shipping.country).postcode}</label>
             <input className={icls()} placeholder="90001" value={shipping.zipCode}
               onChange={e => setShipping(p => ({ ...p, zipCode: e.target.value }))} />
           </div>
@@ -244,7 +245,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
             </select>
           </div>
           <div>
-            <label className={lbl}>State / Province</label>
+            <label className={lbl}>{addressLabels(shipping.country).region}</label>
             {shippingStates.length > 0 ? (
               <select className={icls()} value={shipping.state}
                 onChange={e => setShipping(p => ({ ...p, state: e.target.value }))}>
@@ -254,7 +255,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
                 ))}
               </select>
             ) : (
-              <input className={icls()} placeholder="State / Province" value={shipping.state}
+              <input className={icls()} placeholder={addressLabels(shipping.country).region} value={shipping.state}
                 onChange={e => setShipping(p => ({ ...p, state: e.target.value }))} />
             )}
           </div>

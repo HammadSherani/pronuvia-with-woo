@@ -41,6 +41,19 @@ interface Props {
 }
 
 const wooLbl = "block text-sm font-medium text-gray-800 mb-1";
+
+/** What a country calls its region and postal code (as WooCommerce labels them). */
+export function addressLabels(country: string | null | undefined): { region: string; postcode: string } {
+  switch ((country ?? "").toUpperCase()) {
+    case "US": return { region: "State", postcode: "ZIP Code" };
+    case "CA": return { region: "Province", postcode: "Postal Code" };
+    case "GB": return { region: "County", postcode: "Postcode" };
+    case "AU": return { region: "State / Territory", postcode: "Postcode" };
+    case "IE": return { region: "County", postcode: "Eircode" };
+    case "IN": return { region: "State", postcode: "PIN Code" };
+    default:   return { region: "State / Province", postcode: "Postal Code" };
+  }
+}
 const Req = () => <span className="text-red-500"> *</span>;
 const Opt = () => <span className="text-gray-400 font-normal"> (optional)</span>;
 
@@ -73,6 +86,7 @@ export function AddressFields({ value, onChange, showName = true, showPhone = tr
   }
 
   const countries = Country.getAllCountries();
+  const L = addressLabels(value.country);
 
   const countrySelect = (
     <select className={sel} value={value.country} onChange={handleCountryChange}>
@@ -121,7 +135,7 @@ export function AddressFields({ value, onChange, showName = true, showPhone = tr
           <input className={inp} value={value.city} onChange={set("city")} autoComplete="address-level2" />
         </div>
         <div>
-          <label className={wooLbl}>State<Req /></label>
+          <label className={wooLbl}>{L.region}<Req /></label>
           {states.length > 0 ? (
             <select className={sel} value={value.state} onChange={handleStateChange}>
               <option value="">Select an option…</option>
@@ -132,7 +146,7 @@ export function AddressFields({ value, onChange, showName = true, showPhone = tr
           )}
         </div>
         <div>
-          <label className={wooLbl}>ZIP Code<Req /></label>
+          <label className={wooLbl}>{L.postcode}<Req /></label>
           <input className={inp} value={value.zip} onChange={set("zip")} autoComplete="postal-code" />
         </div>
         {showPhone && (
@@ -169,16 +183,16 @@ export function AddressFields({ value, onChange, showName = true, showPhone = tr
         {/* State dropdown */}
         {states.length > 0 ? (
           <select className={sel} value={value.state} onChange={handleStateChange}>
-            <option value="">State…</option>
+            <option value="">{L.region}…</option>
             {states.map(s => (
               <option key={s.isoCode} value={s.isoCode}>{s.name}</option>
             ))}
           </select>
         ) : (
-          <input className={inp} placeholder="State" value={value.state} onChange={set("state")} />
+          <input className={inp} placeholder={L.region} value={value.state} onChange={set("state")} />
         )}
 
-        <input className={inp + " col-span-2"} placeholder="ZIP code" value={value.zip} onChange={set("zip")} />
+        <input className={inp + " col-span-2"} placeholder={L.postcode} value={value.zip} onChange={set("zip")} />
       </div>
     </div>
   );

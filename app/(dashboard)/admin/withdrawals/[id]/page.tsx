@@ -94,7 +94,6 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
     select: {
       id: true, orderNumber: true, status: true, total: true, items: true,
       salesRepCommissionAmount: true, physicianCommissionAmount: true,
-      commissionPaid: true,
     },
   });
   const byNumber = new Map(details.map((o) => [o.orderNumber, o]));
@@ -236,11 +235,6 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
                       <span className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded">
                         #{order.orderNumber}
                       </span>
-                      {order.commissionPaid && (
-                        <span className="ml-1.5 text-[9px] bg-emerald-50 text-emerald-600 border border-emerald-200 px-1.5 py-0.5 rounded-full font-semibold">
-                          Paid
-                        </span>
-                      )}
                     </td>
                     <td className="px-5 py-4 text-xs text-gray-500">
                       {formatDate(order.createdAt)}
