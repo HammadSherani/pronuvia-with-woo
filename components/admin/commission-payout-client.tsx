@@ -32,6 +32,7 @@ type UserInfo = {
   bankAccountName:   string | null;
   bankAccountType:   string | null;
   bankOwnershipType: string | null;
+  routingNumber?:    string | null;
   /** Already asked to add bank details (Notify) */
   bankNotifyRequested?: boolean;
 };
@@ -703,7 +704,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                             <span className="text-xs text-gray-600">{row.user.bankAccountName ?? row.user.bankName}</span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-xs text-amber-600 font-medium"
-                              title={bankDetailsPartial(row.user) ? "Bank details are missing account type (checking / savings) or personal / business" : undefined}>
+                              title={bankDetailsPartial(row.user) ? "Bank details are missing a field or have a wrong account / routing number (digits only, routing 9 digits)" : undefined}>
                               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                               </svg>

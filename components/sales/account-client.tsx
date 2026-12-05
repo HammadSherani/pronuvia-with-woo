@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { bankAccountTypeLabel, bankOwnershipLabel } from "@/lib/bank/labels";
+import { BankDetailsFields } from "@/components/shared/bank-details-fields";
 import { useActionState, useState } from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -142,12 +143,12 @@ function ViewMode({ r, onEdit }: { r: Rep; onEdit: () => void }) {
 
       <Section title="Bank Details">
         <InfoRow label="Bank Name"      value={r.bankName} />
-        <InfoRow label="Account Name"   value={r.bankAccountName} />
+        <InfoRow label="Account Holder Name" value={r.bankAccountName} />
         <InfoRow label="Account Number" value={r.bankAccountNumber} />
         <InfoRow label="Account Type" value={bankAccountTypeLabel(r.bankAccountType)} />
         <InfoRow label="Personal / Business" value={bankOwnershipLabel(r.bankOwnershipType)} />
-        <InfoRow label="SWIFT (for International)" value={r.swiftCode} />
         <InfoRow label="Routing Number" value={r.routingNumber} />
+        <InfoRow label="SWIFT (for International)" value={r.swiftCode} />
       </Section>
     </div>
   );
@@ -161,8 +162,6 @@ function EditMode({ r, onCancel }: { r: Rep; onCancel: () => void }) {
   const submitKeepingValues = useKeepValuesSubmit(action);
   const router = useRouter();
 
-  const [accNum,       setAccNum]       = useState(r.bankAccountNumber ?? "");
-  const [confirm,      setConfirm]      = useState(r.bankAccountNumber ?? "");
   const [mismatch,     setMismatch]     = useState(false);
 
   const parseAddr = (raw: string | null): AddressData =>
@@ -170,15 +169,6 @@ function EditMode({ r, onCancel }: { r: Rep; onCancel: () => void }) {
 
   const [billingAddr,  setBillingAddr]  = useState<AddressData>(() => parseAddr(r.billingAddress));
   const [shippingAddr, setShippingAddr] = useState<AddressData>(() => parseAddr(r.shippingAddress));
-
-  function onAccChange(val: string) {
-    setAccNum(val);
-    setMismatch(confirm.length > 0 && val !== confirm);
-  }
-  function onConfirmChange(val: string) {
-    setConfirm(val);
-    setMismatch(val !== accNum);
-  }
 
   const errs = state?.errors ?? {};
 
@@ -264,61 +254,8 @@ function EditMode({ r, onCancel }: { r: Rep; onCancel: () => void }) {
 
       {/* Bank details */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
-        <div className="pb-3 border-b border-gray-100">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Bank Details</p>
-          <p className="text-xs text-gray-400 mt-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-            Required for withdrawal requests. Keep this up to date.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Bank Name">
-            <input name="bankName" defaultValue={r.bankName ?? ""} placeholder="e.g. Chase Bank" className={inp} />
-          </Field>
-          <Field label="SWIFT (for International)">
-            <input name="swiftCode" defaultValue={r.swiftCode ?? ""} placeholder="e.g. CHASUS33" className={inp} />
-          </Field>
-          <div className="col-span-2">
-            <Field label="Account Name">
-              <input name="bankAccountName" defaultValue={r.bankAccountName ?? ""} placeholder="Name on account" className={inp} />
-            </Field>
-          </div>
-          <Field label="Account Number">
-            <input
-              name="bankAccountNumber"
-              value={accNum}
-              onChange={(e) => onAccChange(e.target.value)}
-              placeholder="Bank account number"
-              className={mismatch ? inpErr : inp}
-            />
-          </Field>
-          <Field label="Confirm Account Number" error={mismatch ? "Account numbers do not match" : undefined}>
-            <input
-              value={confirm}
-              onChange={(e) => onConfirmChange(e.target.value)}
-              placeholder="Re-enter account number"
-              className={mismatch ? inpErr : inp}
-            />
-          </Field>
-          <Field label="Account Type *">
-            <select name="bankAccountType" required defaultValue={r.bankAccountType ?? ""} className={inp}>
-              <option value="">Select checking or savings</option>
-              <option value="CHECKING">Checking</option>
-              <option value="SAVINGS">Savings</option>
-            </select>
-          </Field>
-          <Field label="Personal or Business *">
-            <select name="bankOwnershipType" required defaultValue={r.bankOwnershipType ?? ""} className={inp}>
-              <option value="">Select personal or business</option>
-              <option value="PERSONAL">Personal</option>
-              <option value="BUSINESS">Business</option>
-            </select>
-          </Field>
-          <div className="col-span-2">
-            <Field label="Routing Number">
-              <input name="routingNumber" defaultValue={r.routingNumber ?? ""} placeholder="e.g. 021000021" className={inp} />
-            </Field>
-          </div>
-        </div>
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 border-b border-gray-100">Bank Details</p>
+        <BankDetailsFields defaults={r} errors={errs} onMismatchChange={setMismatch} />
       </div>
 
       <div className="flex gap-3">

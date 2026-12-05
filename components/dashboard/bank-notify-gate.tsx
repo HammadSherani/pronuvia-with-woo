@@ -7,20 +7,7 @@ import { updatePhysicianBankDetails } from "@/actions/physician/update-profile";
 import { updateSalesRepBankDetails } from "@/actions/sales-rep/profile";
 import type { UpdateProfileState } from "@/actions/physician/update-profile";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
-
-const inp    = "w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:border-gray-900 focus:ring-1 focus:ring-gray-900/30 transition bg-white";
-const inpErr = "w-full border border-red-400 rounded-lg px-3 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:border-red-400 focus:ring-1 focus:ring-red-300 transition bg-white";
-const lbl    = "block text-xs font-semibold text-gray-500 mb-1";
-
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className={lbl}>{label}</label>
-      {children}
-      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
-  );
-}
+import { BankDetailsFields } from "@/components/shared/bank-details-fields";
 
 export function BankNotifyGate({ role }: { role: "PHYSICIAN" | "SALES_REP" }) {
   const router = useRouter();
@@ -29,8 +16,6 @@ export function BankNotifyGate({ role }: { role: "PHYSICIAN" | "SALES_REP" }) {
   // Keeps typed values on screen when the server returns an error
   const submitKeepingValues = useKeepValuesSubmit(formAction);
 
-  const [accountNumber, setAccountNumber] = useState("");
-  const [confirmAccountNumber, setConfirmAccountNumber] = useState("");
   const [accountMismatch, setAccountMismatch] = useState(false);
 
   useEffect(() => {
@@ -48,15 +33,6 @@ export function BankNotifyGate({ role }: { role: "PHYSICIAN" | "SALES_REP" }) {
 
   const e = state?.errors ?? {};
 
-  function handleAccountChange(val: string) {
-    setAccountNumber(val);
-    setAccountMismatch(confirmAccountNumber.length > 0 && val !== confirmAccountNumber);
-  }
-
-  function handleConfirmChange(val: string) {
-    setConfirmAccountNumber(val);
-    setAccountMismatch(val !== accountNumber);
-  }
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-start justify-center bg-black/60 backdrop-blur-sm overflow-y-auto py-8">
@@ -76,60 +52,7 @@ export function BankNotifyGate({ role }: { role: "PHYSICIAN" | "SALES_REP" }) {
         </p>
 
         <form onSubmit={submitKeepingValues} className="space-y-4">
-          <Field label="Bank Name *" error={e.bankName?.[0]}>
-            <input name="bankName" required placeholder="e.g. Chase Bank" className={e.bankName ? inpErr : inp} />
-          </Field>
-
-          <Field label="Account Holder Name *" error={e.bankAccountName?.[0]}>
-            <input name="bankAccountName" required placeholder="Name on account" className={e.bankAccountName ? inpErr : inp} />
-          </Field>
-
-          <Field label="Account Number *" error={e.bankAccountNumber?.[0]}>
-            <input
-              name="bankAccountNumber"
-              required
-              value={accountNumber}
-              onChange={(ev) => handleAccountChange(ev.target.value)}
-              placeholder="Account number"
-              className={e.bankAccountNumber ? inpErr : inp}
-            />
-          </Field>
-
-          <Field label="Confirm Account Number *" error={accountMismatch ? "Account numbers do not match" : undefined}>
-            <input
-              required
-              value={confirmAccountNumber}
-              onChange={(ev) => handleConfirmChange(ev.target.value)}
-              placeholder="Re-enter account number"
-              className={accountMismatch ? inpErr : inp}
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Account Type *" error={e.bankAccountType?.[0]}>
-              <select name="bankAccountType" required className={e.bankAccountType ? inpErr : inp} defaultValue="">
-                <option value="">Select type</option>
-                <option value="CHECKING">Checking</option>
-                <option value="SAVINGS">Savings</option>
-              </select>
-            </Field>
-            <Field label="Personal or Business *" error={e.bankOwnershipType?.[0]}>
-              <select name="bankOwnershipType" required className={e.bankOwnershipType ? inpErr : inp} defaultValue="">
-                <option value="">Select type</option>
-                <option value="PERSONAL">Personal</option>
-                <option value="BUSINESS">Business</option>
-              </select>
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="SWIFT (for International)">
-              <input name="swiftCode" placeholder="e.g. CHASUS33" className={inp} />
-            </Field>
-            <Field label="Routing Number">
-              <input name="routingNumber" placeholder="e.g. 021000021" className={inp} />
-            </Field>
-          </div>
+          <BankDetailsFields errors={e} required onMismatchChange={setAccountMismatch} />
 
           <button
             type="submit"

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requirePhysician } from "@/lib/auth/dal";
 import { scheduleWooCustomerSync } from "@/lib/woo/customers";
+import { bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
 
 const Schema = z.object({
   firstName:           z.string().min(1, "First name is required"),
@@ -92,10 +93,14 @@ export async function updatePhysicianProfile(
     }
   }
 
+  // Bank details: one rule for every form (lib/bank/labels)
+  const bankErrors = bankFieldErrors(validated.data);
+  if (bankErrors) return { errors: bankErrors };
+
   await prisma.partneringPhysician.update({
     where: { id: session.userId },
     data: {
-      ...validated.data,
+      ...normalizeBank(validated.data),
       fieldsOfSpeciality,
       // Clear notify flag once bank details are provided
       ...(validated.data.bankName ? { bankNotifyRequested: false } : {}),
@@ -133,13 +138,14 @@ export async function updatePhysicianBankDetails(
   };
 
   const validated = BankOnlySchema.safeParse(raw);
-  if (!validated.success) {
-    return { errors: z.flattenError(validated.error).fieldErrors };
+  const bankErrors = bankFieldErrors(raw as never);
+  if (!validated.success || bankErrors) {
+    return { errors: { ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors), ...bankErrors } };
   }
 
   await prisma.partneringPhysician.update({
     where: { id: session.userId },
-    data: { ...validated.data, bankNotifyRequested: false },
+    data: { ...normalizeBank(validated.data), bankNotifyRequested: false },
   });
 
   return { success: true, message: "Bank details saved." };

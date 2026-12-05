@@ -32,8 +32,8 @@ export async function approvePayout(requestId: string, opts: { adminNote?: strin
     if (!request || request.status !== "PENDING") return null;
 
     const user = request.userRole === "PHYSICIAN"
-      ? await tx.partneringPhysician.findUnique({ where: { id: request.userId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true } })
-      : await tx.salesRepresentative.findUnique({ where: { id: request.userId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true } });
+      ? await tx.partneringPhysician.findUnique({ where: { id: request.userId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true } })
+      : await tx.salesRepresentative.findUnique({ where: { id: request.userId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true, bankAccountType: true, bankOwnershipType: true, routingNumber: true } });
     if (!bankDetailsComplete(user)) throw new Error("User has incomplete bank account details.");
 
     const lines = await tx.commissionLine.findMany({

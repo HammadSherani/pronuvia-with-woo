@@ -12,6 +12,7 @@ import { doctorRegistrationEmail, salesRepDoctorSignupEmail }   from "@/lib/emai
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
+import { bankFieldErrors, normalizeBank, parseBankAccountType, parseBankOwnershipType } from "@/lib/bank/labels";
 
 export type AddPhysicianState = {
   errors?:  Record<string, string[]>;
@@ -54,6 +55,8 @@ export async function salesRepAddPhysician(
     bankAccountName: (formData.get("bankAccountName") as string) || undefined,
     bankAccountNumber: (formData.get("bankAccountNumber") as string) || undefined,
     routingNumber: (formData.get("routingNumber") as string) || undefined,
+    bankAccountType: parseBankAccountType(formData.get("bankAccountType")),
+    bankOwnershipType: parseBankOwnershipType(formData.get("bankOwnershipType")),
     fieldsOfSpeciality: formData.get("fieldsOfSpeciality")
       ? JSON.parse(formData.get("fieldsOfSpeciality") as string)
       : [],
@@ -81,6 +84,9 @@ export async function salesRepAddPhysician(
   if (validated.success && validated.data.fieldsOfSpeciality.length === 0) {
     allErrors.fieldsOfSpeciality ??= ["Please enter at least one specialty and click the Add button"];
   }
+
+  // Bank details: one rule for every form (lib/bank/labels)
+  Object.assign(allErrors, bankFieldErrors(raw) ?? {});
 
   if (Object.keys(allErrors).length > 0 || !validated.success) {
     return { errors: allErrors, values: strValues };
@@ -116,7 +122,7 @@ export async function salesRepAddPhysician(
 
   // Password is set directly from the form so the physician can log in with
   // it immediately — no separate "set your password" step required.
-  const { password, confirmPassword: _confirmPassword, ...rest } = validated.data;
+  const { password, confirmPassword: _confirmPassword, ...rest } = normalizeBank(validated.data);
   const hashed = await hashPassword(password);
 
   // Sales rep-added physicians are PENDING until admin approves (no setup email until approval)
