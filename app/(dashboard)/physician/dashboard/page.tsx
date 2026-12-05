@@ -3,6 +3,7 @@
 import { requirePhysician } from "@/lib/auth/dal";
 
 import { prisma } from "@/lib/db/prisma";
+import { dashboardCommission } from "@/lib/commission/lines";
 
 import { formatDate, formatDateLong } from "@/lib/utils/timezone";
 
@@ -48,73 +49,32 @@ export default async function PhysicianDashboardPage() {
 
 
 
-  const [physician, orderAggregate, recentOrders, pendingCommissionOrders, totalPaidOut] = await Promise.all([
-
+  const [physician, orderAggregate, recentOrders, commission] = await Promise.all([
     prisma.partneringPhysician.findUnique({
-
       where: { id: session.userId },
-
       select: { firstName: true, lastName: true, email: true, loginId: true },
-
     }),
-
     prisma.order.aggregate({
-
       where: { physicianId: session.userId },
-
       _count: true,
-
     }),
-
     prisma.order.findMany({
-
       where: { physicianId: session.userId },
-
       orderBy: { createdAt: "desc" },
-
       take: 5,
-
-      select: { id: true, orderNumber: true, total: true, status: true, createdAt: true },
-
+      select: { id: true, orderNumber: true, total: true, returnedTotal: true, status: true, createdAt: true },
     }),
-
-    prisma.order.findMany({
-
-      where: {
-
-        physicianId: session.userId,
-
-        commissionPaid: false,
-
-        status: { notIn: ["REFUNDED", "CANCELLED"] },
-
-      },
-
-      select: { id: true, physicianCommissionAmount: true, physicianClawback: true, physicianCommissionReview: true },
-
-    }),
-
-    prisma.withdrawRequest.aggregate({
-
-      where: { userId: session.userId, userRole: "PHYSICIAN", status: "APPROVED" },
-
-      _sum: { amount: true },
-
-    }).then((r) => r._sum.amount ?? 0),
-
+    // The same commission lines as the Commission page
+    dashboardCommission(session.userId, "PHYSICIAN"),
   ]);
 
-
-
   const totalOrders      = orderAggregate._count;
-
-  // A partly refunded order still pays what is left of its commission;
-  // rejected commission pays nothing
-  const totalPending = pendingCommissionOrders
-    .filter((o) => o.physicianCommissionReview !== "REJECTED")
-    .reduce((sum, o) => sum + Math.max(0, (o.physicianCommissionAmount ?? 0) - (o.physicianClawback ?? 0)), 0);
-
-  const totalCommission  = totalPending + totalPaidOut;
+  const totalCommission  = commission.earned;
+  const totalPending     = commission.pending;
+  const totalPaidOut     = commission.paid;
+  const pendingSub       = commission.takeBack < 0
+    ? `${fmtMoney(commission.waiting)} waiting, −${fmtMoney(-commission.takeBack)} to take back`
+    : "Approved, awaiting payout";
 
   const loginId          = physician?.loginId ?? "Not set";
 
@@ -206,7 +166,7 @@ export default async function PhysicianDashboardPage() {
 
       value: fmtMoney(totalPending),
 
-      sub: "Awaiting payout",
+      sub: pendingSub,
 
       href: "/physician/wallet",
 
@@ -316,7 +276,7 @@ export default async function PhysicianDashboardPage() {
 
       value: fmtMoney(totalPending),
 
-      sub: "Awaiting payout",
+      sub: pendingSub,
 
       href: "/physician/wallet",
 
@@ -614,7 +574,15 @@ export default async function PhysicianDashboardPage() {
 
                       <td className="px-6 py-3.5 text-right">
 
-                        <span className="text-sm font-bold text-gray-800">{fmtMoney(o.total)}</span>
+                        {/* After refunds, as on the Orders page */}
+                        {(o.returnedTotal ?? 0) > 0 ? (
+                          <span className="text-sm font-bold text-gray-800">
+                            <span className="block text-[11px] font-normal text-gray-400 line-through">{fmtMoney(o.total)}</span>
+                            {fmtMoney(o.total - (o.returnedTotal ?? 0))}
+                          </span>
+                        ) : (
+                          <span className="text-sm font-bold text-gray-800">{fmtMoney(o.total)}</span>
+                        )}
 
                       </td>
 
