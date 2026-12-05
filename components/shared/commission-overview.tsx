@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db/prisma";
 import { periodLabel } from "@/lib/commission/lines";
+import { payoutPeriodLabel } from "@/lib/commission/period-label";
 import { formatDate } from "@/lib/utils/timezone";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -35,11 +36,13 @@ export async function CommissionOverview({ userId, role }: { userId: string; rol
 
   // Upcoming payouts: the pending lines, grouped by the payout they are in
   const requestIds = [...new Set(lines.map((l) => l.payoutId).filter((x): x is string => !!x))];
-  const requests = new Map((await prisma.withdrawRequest.findMany({ where: { id: { in: requestIds } }, select: { id: true, periodKey: true } })).map((r) => [r.id, r]));
-  const groups = new Map<string, { period: string | null; lines: typeof lines }>();
+  const requests = new Map((await prisma.withdrawRequest.findMany({ where: { id: { in: requestIds } }, select: { id: true, periodKey: true, periodFromKey: true } })).map((r) => [r.id, r]));
+  // A payout can span months (a deduction larger than its oldest month)
+  const groups = new Map<string, { period: string | null; from: string | null; lines: typeof lines }>();
   for (const l of lines) {
     const k = l.payoutId ?? `p:${l.periodKey}`;
-    const g = groups.get(k) ?? { period: l.payoutId ? requests.get(l.payoutId)?.periodKey ?? l.periodKey : l.periodKey, lines: [] };
+    const req = l.payoutId ? requests.get(l.payoutId) : undefined;
+    const g = groups.get(k) ?? { period: req?.periodKey ?? l.periodKey, from: req?.periodFromKey ?? null, lines: [] };
     g.lines.push(l);
     groups.set(k, g);
   }
@@ -50,7 +53,10 @@ export async function CommissionOverview({ userId, role }: { userId: string; rol
   const base = isDoc ? "/physician" : "/sales";
 
   const cards = [
-    { label: "To be paid", value: fmt(Math.max(0, toPay)), hint: "Approved commission in your upcoming payouts", color: "text-emerald-600" },
+    // The net, as on the admin's Summary: negative when deductions are larger than the commission waiting
+    toPay < 0
+      ? { label: "To be paid", value: fmt(toPay), hint: "Deductions are larger than your approved commission: this amount will be taken off your future payouts", color: "text-red-600" }
+      : { label: "To be paid", value: fmt(toPay), hint: "Approved commission in your upcoming payouts", color: "text-emerald-600" },
     { label: "Awaiting approval", value: fmt(awaitingSum), hint: `${awaiting.length} order${awaiting.length !== 1 ? "s" : ""} not reviewed yet`, color: "text-amber-600" },
     ...(underReview > 0 ? [{ label: "Under review", value: fmt(underReview), hint: "Older commission being checked by Pronuvia", color: "text-gray-700" }] : []),
     { label: "Paid in total", value: fmt(paid._sum.amount ?? 0), hint: "All payouts so far", color: "text-gray-800" },
@@ -86,7 +92,7 @@ export async function CommissionOverview({ userId, role }: { userId: string; rol
             return (
               <div key={p.period ?? "none"} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100 bg-gray-50/60">
-                  <p className="text-sm font-semibold text-gray-800">{periodLabel(p.period)}</p>
+                  <p className="text-sm font-semibold text-gray-800">{payoutPeriodLabel(p.period, p.from) ?? periodLabel(p.period)}</p>
                   <p className={`text-sm font-bold ${total < 0 ? "text-red-600" : "text-gray-900"}`}>{fmt(total)}</p>
                 </div>
                 <table className="w-full text-sm">
