@@ -18,7 +18,6 @@ interface PhysicianFormProps {
   hideCommission?: boolean;
   showNoteField?: boolean;
   showDualCreate?: boolean;
-  requirePracticeFields?: boolean;
   salesReps?: SalesRepOption[];
   defaults?: {
     firstName?: string; lastName?: string; email?: string; loginId?: string; phone?: string;
@@ -50,7 +49,7 @@ function Req() { return <span className="text-red-400"> *</span>; }
 
 // ── Main form ──────────────────────────────────────────────────────
 export function PhysicianForm({
-  action, submitLabel, backHref, successRedirect, hideCommission, showNoteField, showDualCreate, requirePracticeFields, defaults, salesReps = [],
+  action, submitLabel, backHref, successRedirect, hideCommission, showNoteField, showDualCreate, defaults, salesReps = [],
 }: PhysicianFormProps) {
   const [state, formAction, pending] = useActionState(action, undefined);
   // Keeps typed values on screen when the server returns an error
@@ -243,8 +242,9 @@ export function PhysicianForm({
             <FE msg={e.phone?.[0]} />
           </div>
           <div>
-            <label className={lbl}>Office Contact Number</label>
-            <input name="officeContactNumber" className={icls()} placeholder="+1 555 000 0001" defaultValue={state?.values?.officeContactNumber ?? defaults?.officeContactNumber} />
+            <label className={lbl}>Office Contact<Req /></label>
+            <input name="officeContactNumber" className={icls(e.officeContactNumber?.[0])} placeholder="+1 555 000 0001" defaultValue={state?.values?.officeContactNumber ?? defaults?.officeContactNumber} />
+            <FE msg={e.officeContactNumber?.[0]} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4">
@@ -385,7 +385,7 @@ export function PhysicianForm({
         <p className={head}>Practice Information</p>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <label className={lbl}>Name of Practice{requirePracticeFields && <Req />}</label>
+            <label className={lbl}>Name of Practice<Req /></label>
             <input name="nameOfPractice" className={icls(e.nameOfPractice?.[0])} placeholder="City Health Clinic" defaultValue={state?.values?.nameOfPractice ?? defaults?.nameOfPractice} />
             <FE msg={e.nameOfPractice?.[0]} />
           </div>
@@ -409,18 +409,19 @@ export function PhysicianForm({
         </div>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <label className={lbl}>License Number{requirePracticeFields && <Req />}</label>
+            <label className={lbl}>License Number<Req /></label>
             <input name="license" className={icls(e.license?.[0])} placeholder="LIC-000000" defaultValue={state?.values?.license ?? defaults?.license} />
             <FE msg={e.license?.[0]} />
           </div>
           <div>
-            <label className={lbl}>How did you hear about AIC Therapy?</label>
-            <input name="aictherapy" className={icls()} placeholder="Referral, Online, etc." defaultValue={state?.values?.aictherapy ?? defaults?.aictherapy} />
+            <label className={lbl}>How did you hear about AIC Therapy?<Req /></label>
+            <input name="aictherapy" className={icls(e.aictherapy?.[0])} placeholder="Referral, Online, etc." defaultValue={state?.values?.aictherapy ?? defaults?.aictherapy} />
+            <FE msg={e.aictherapy?.[0]} />
           </div>
         </div>
         <div>
-          <label className={lbl}>Website</label>
-          <input name="websiteLink" type="url" className={icls(e.websiteLink?.[0])} placeholder="https://clinic.com" defaultValue={state?.values?.websiteLink ?? defaults?.websiteLink ?? ""} />
+          <label className={lbl}>Website <span className="font-normal text-gray-400">(Optional)</span></label>
+          <input name="websiteLink" inputMode="url" className={icls(e.websiteLink?.[0])} placeholder="www.yourclinic.com" defaultValue={state?.values?.websiteLink ?? defaults?.websiteLink ?? ""} />
           <FE msg={e.websiteLink?.[0]} />
         </div>
       </div>
@@ -429,7 +430,7 @@ export function PhysicianForm({
       <div className={sec}>
         <p className={head}>Practice Address</p>
         <div className="mb-4">
-          <label className={lbl}>Address Line 1{requirePracticeFields && <Req />}</label>
+          <label className={lbl}>Address Line 1<Req /></label>
           <input name="addressOne" className={icls(e.addressOne?.[0])} placeholder="123 Medical Drive" defaultValue={state?.values?.addressOne ?? defaults?.addressOne} />
           <FE msg={e.addressOne?.[0]} />
         </div>
@@ -439,12 +440,12 @@ export function PhysicianForm({
         </div>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <label className={lbl}>City{requirePracticeFields && <Req />}</label>
+            <label className={lbl}>City<Req /></label>
             <input name="city" className={icls(e.city?.[0])} placeholder="Los Angeles" defaultValue={state?.values?.city ?? defaults?.city} />
             <FE msg={e.city?.[0]} />
           </div>
           <div>
-            <label className={lbl}>ZIP Code{requirePracticeFields && <Req />}</label>
+            <label className={lbl}>ZIP Code<Req /></label>
             <input name="zipCode" className={icls(e.zipCode?.[0])} placeholder="90001" defaultValue={state?.values?.zipCode ?? defaults?.zipCode} />
             <FE msg={e.zipCode?.[0]} />
           </div>

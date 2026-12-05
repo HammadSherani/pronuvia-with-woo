@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 import { prisma } from "@/lib/db/prisma";
 import { requirePhysician } from "@/lib/auth/dal";
 import { scheduleWooCustomerSync } from "@/lib/woo/customers";
@@ -10,14 +11,14 @@ const Schema = z.object({
   lastName:            z.string().min(1, "Last name is required"),
   phone:               z.string().min(1, "Phone is required"),
   officeContactNumber: z.string().min(1, "Office contact is required"),
-  fax:                 z.string().min(1, "Fax is required"),
+  fax:                 z.string().optional(),
   nameOfPractice:      z.string().min(1, "Practice name is required"),
   license:             z.string().min(1, "License number is required"),
   yearsInPractice:     z.coerce.number().min(0, "Must be 0 or more"),
   credential:          z.string().optional(),
   patientsPerMonth:    z.coerce.number().min(0, "Must be 0 or more").optional(),
   aictherapy:          z.string().min(1, "This field is required"),
-  websiteLink:         z.string().url("Enter a valid URL (https://...)").optional().or(z.literal("")),
+  websiteLink:         z.string().optional(),
   addressOne:          z.string().min(1, "Address is required"),
   addressTwo:          z.string().optional(),
   city:                z.string().min(1, "City is required"),
@@ -71,9 +72,12 @@ export async function updatePhysicianProfile(
     routingNumber:       (formData.get("routingNumber") as string)?.trim() || undefined,
   };
 
+  // Same rules as sign-up and the admin form; a website kept as it was is not checked again
+  const saved = await prisma.partneringPhysician.findUnique({ where: { id: session.userId }, select: { websiteLink: true } });
+  const ruleErrors = doctorFieldErrors(raw, { savedWebsite: saved?.websiteLink });
   const validated = Schema.safeParse(raw);
-  if (!validated.success) {
-    return { errors: z.flattenError(validated.error).fieldErrors };
+  if (!validated.success || Object.keys(ruleErrors).length) {
+    return { errors: { ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors), ...ruleErrors } };
   }
 
   const specialtiesRaw = formData.get("fieldsOfSpeciality") as string;
@@ -96,6 +100,8 @@ export async function updatePhysicianProfile(
     where: { id: session.userId },
     data: {
       ...validated.data,
+      fax:         validated.data.fax || null,
+      websiteLink: storedWebsite(validated.data.websiteLink),
       fieldsOfSpeciality,
       // Clear notify flag once bank details are provided
       ...(validated.data.bankName ? { bankNotifyRequested: false } : {}),

@@ -41,7 +41,6 @@ export default async function SalesRepNewPhysicianPage() {
         backHref="/sales/physicians"
         successRedirect="/sales/physicians"
         hideCommission
-        requirePracticeFields
       />
     </div>
   );

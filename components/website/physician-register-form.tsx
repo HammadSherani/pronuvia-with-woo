@@ -300,7 +300,7 @@ export function PhysicianRegisterForm() {
 
       {/* Office Contact + Fax */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Office Contact Person" error={e.officeContactNumber?.[0]}>
+        <Field label="Office Contact" error={e.officeContactNumber?.[0]}>
           <input required name="officeContactNumber" placeholder="Office contact number" defaultValue={state?.values?.officeContactNumber} className={e.officeContactNumber ? inpErr : inp} />
         </Field>
         <Field label="Fax" req={false} error={e.fax?.[0]}>

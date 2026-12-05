@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdmin } from "@/lib/auth/dal";
 import { z } from "zod";
+import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 import { hashPassword } from "@/lib/auth/password";
 import { generateResetToken } from "@/lib/auth/reset-token";
 import { CreatePhysicianSchema, UpdatePhysicianSchema } from "@/lib/validations/physician";
@@ -72,9 +73,11 @@ export async function adminCreatePhysician(
     Object.entries(rawForValues).map(([k, v]) => [k, String(v ?? "")])
   );
 
+  // Same rules as sign-up and the doctor's Edit Profile
+  const ruleErrors = doctorFieldErrors(raw);
   const validated = CreatePhysicianSchema.safeParse(raw);
-  if (!validated.success) {
-    return { errors: z.flattenError(validated.error).fieldErrors, values: strValues };
+  if (!validated.success || Object.keys(ruleErrors).length) {
+    return { errors: { ...ruleErrors, ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors) }, values: strValues };
   }
 
   if (validated.data.fieldsOfSpeciality.length === 0) {
@@ -138,7 +141,7 @@ export async function adminCreatePhysician(
         isApproved,
         addedByRole:         Role.ADMIN,
         addedByAdminId:      session.userId,
-        websiteLink:         rest.websiteLink || null,
+        websiteLink:         storedWebsite(rest.websiteLink),
         passwordResetToken:  token,
         passwordResetExpiry: expiry,
       },
@@ -272,6 +275,11 @@ export async function updatePhysician(
   if (!physician) {
     return { message: "Physician not found." };
   }
+
+  // Same rules as sign-up and the doctor's Edit Profile (a website kept as it was is not checked again)
+  const ruleErrors = doctorFieldErrors(raw, { savedWebsite: physician.websiteLink });
+  if (Object.keys(ruleErrors).length) return { errors: ruleErrors };
+  if (validated.data.websiteLink !== undefined) validated.data.websiteLink = storedWebsite(validated.data.websiteLink) ?? undefined;
 
   if (validated.data.email && validated.data.email !== physician.email) {
     const emailTaken = await prisma.partneringPhysician.findUnique({ where: { email: validated.data.email } });

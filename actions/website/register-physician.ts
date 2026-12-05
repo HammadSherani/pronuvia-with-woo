@@ -13,6 +13,7 @@ import { LoginIdSchema } from "@/lib/validations/login-id";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
+import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 
 const BaseSchema = z.object({
   email:               z.string().email("Valid email is required"),
@@ -113,9 +114,11 @@ export async function registerPhysician(
     Object.entries(rawForValues).map(([k, v]) => [k, String(v ?? "")])
   );
 
+  // Same rules as the doctor's Edit Profile and the admin form (website must look like one)
+  const ruleErrors = doctorFieldErrors(raw);
   const validated = Schema.safeParse(raw);
-  if (!validated.success) {
-    return { errors: z.flattenError(validated.error).fieldErrors, values: strValues };
+  if (!validated.success || Object.keys(ruleErrors).length) {
+    return { errors: { ...ruleErrors, ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors) }, values: strValues };
   }
 
   const { termsAccepted, ...validatedProfile } = validated.data;
@@ -164,6 +167,7 @@ export async function registerPhysician(
     ({ id: createdId } = await prisma.partneringPhysician.create({
       data: {
         ...rest,
+        websiteLink: storedWebsite(rest.websiteLink),
         password:          hashed,
         hasCustomPassword: true,
         fieldsOfSpeciality,
