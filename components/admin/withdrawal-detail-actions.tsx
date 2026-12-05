@@ -15,13 +15,15 @@ interface Props {
   locked?:   boolean;
   /** The payout's month is still running: approving asks for an extra tick */
   unfinished?: boolean;
+  /** "Commission … less deductions … = …" when deductions are taken off this payout */
+  breakdown?: string | null;
 }
 
 function fmt(n: number) {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
-export function WithdrawalDetailActions({ requestId, amount, userName, userEmail, period, locked = false, unfinished = false }: Props) {
+export function WithdrawalDetailActions({ requestId, amount, userName, userEmail, period, locked = false, unfinished = false, breakdown = null }: Props) {
   const router = useRouter();
   const [modal, setModal] = useState<"APPROVED" | "REJECTED" | null>(null);
   const [note,  setNote]  = useState("");
@@ -50,8 +52,8 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
         <button
           type="button"
           onClick={() => setModal("APPROVED")}
-          disabled={locked}
-          title={locked ? "Payouts are locked while the commission data is being checked" : undefined}
+          disabled={locked || amount <= 0}
+          title={locked ? "Payouts are locked while the commission data is being checked" : amount <= 0 ? "Deductions are larger than the commission: nothing to pay until new commission covers them" : undefined}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -80,8 +82,13 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
             <p className="text-sm text-gray-500 mb-4">
               {modal === "APPROVED"
                 ? `Approve ${fmt(amount)} commission payout for ${userName} (${period})?`
-                : `Reject the ${fmt(amount)} commission request for ${userName}?`}
+                : `Reject the ${fmt(amount)} commission request for ${userName}? Its commission will not be paid; any deduction in it moves to the next payout.`}
             </p>
+            {breakdown && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 mb-4 text-xs text-red-700 font-medium">
+                {breakdown}. {modal === "APPROVED" ? "The deduction is taken off this payout." : ""}
+              </div>
+            )}
             {modal === "APPROVED" && unfinished && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-4 text-xs text-amber-800">
                 <p className="font-semibold mb-1">Month not finished</p>

@@ -126,26 +126,64 @@ async function upsertByKey(key: string, data: Omit<Prisma.CommissionLineUnchecke
   }
 }
 
+type GroupLine = { kind: string; amount: number; periodKey: string };
+
 /**
- * Groups the user's PENDING lines into one payout request per month (the
- * commission month). A deduction is taken off the user's oldest month that
- * has something to pay (their next payout); with nothing to pay it waits as
- * its own (negative) request. Requests left without lines are removed. The
- * admin's approval pays exactly the lines of a request (and checks the amount
- * it showed).
+ * Splits a user's PENDING lines into payouts, oldest month first: one per
+ * commission month, except that the deductions are taken off the oldest
+ * months. When they are larger than the oldest month, the next months join
+ * the same payout until it is no longer negative; if everything together is
+ * still negative, it is all one payout that cannot be approved (the person
+ * owes that much). A month that is negative on its own (a negative
+ * adjustment) works the same way, and a negative payout left at the end
+ * joins the one before it. So a payout can only be approved when the person's
+ * money as a whole allows it. Keyed by the payout's last month; `from` is its
+ * first month.
+ */
+export function groupPayoutLines<L extends GroupLine>(lines: L[]): Map<string, { from: string; lines: L[] }> {
+  const months = [...new Set(lines.filter((l) => l.kind !== "DEDUCTION").map((l) => l.periodKey))].sort();
+  const deductions = lines.filter((l) => l.kind === "DEDUCTION");
+  const out: { from: string; to: string; lines: L[]; total: number }[] = [];
+  let cur: (typeof out)[number] | null = null;
+  for (const m of months) {
+    const ls = lines.filter((l) => l.kind !== "DEDUCTION" && l.periodKey === m);
+    if (!cur) {
+      cur = { from: m, to: m, lines: [], total: 0 };
+      // The deductions come off the first payout
+      if (!out.length) { cur.lines.push(...deductions); cur.total = r2(deductions.reduce((s, l) => s + l.amount, 0)); }
+    }
+    cur.to = m;
+    cur.lines.push(...ls);
+    cur.total = r2(cur.total + ls.reduce((s, l) => s + l.amount, 0));
+    if (cur.total >= 0) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  // Only deductions, nothing to take them off: they wait together (latest month)
+  if (!months.length && deductions.length) {
+    const ks = deductions.map((l) => l.periodKey).sort();
+    out.push({ from: ks[0], to: ks[ks.length - 1], lines: deductions, total: r2(deductions.reduce((s, l) => s + l.amount, 0)) });
+  }
+  // A negative payout at the end takes the ones before it along
+  while (out.length > 1 && out[out.length - 1].total < 0) {
+    const last = out.pop()!, prev = out.pop()!;
+    out.push({ from: prev.from, to: last.to, lines: [...prev.lines, ...last.lines], total: r2(prev.total + last.total) });
+  }
+  return new Map(out.map((g) => [g.to, { from: g.from, lines: g.lines }]));
+}
+
+/**
+ * Groups the user's PENDING lines into payout requests (groupPayoutLines):
+ * one per commission month, deductions taken off the oldest. Requests left
+ * without lines are removed. The admin's approval pays exactly the lines of a
+ * request (and checks the amount it showed and that the person does not owe
+ * money overall).
  */
 export async function rebuildPayoutRequests(userId: string, userRole: PayoutRole): Promise<void> {
   const lines = await prisma.commissionLine.findMany({
     where:  { userId, userRole, status: "PENDING" },
     select: { id: true, kind: true, amount: true, periodKey: true, payoutId: true },
   });
-  const sums = new Map<string, number>();
-  for (const l of lines) if (l.kind !== "DEDUCTION") sums.set(l.periodKey, r2((sums.get(l.periodKey) ?? 0) + l.amount));
-  const payable = [...sums].filter(([, s]) => s > 0).map(([k]) => k).sort();
-  const groupOf = (l: (typeof lines)[number]) => (l.kind === "DEDUCTION" && payable.length ? payable[0] : l.periodKey);
-
-  const groups = new Map<string, typeof lines>();
-  for (const l of lines) { const k = groupOf(l); groups.set(k, [...(groups.get(k) ?? []), l]); }
+  const groups = groupPayoutLines(lines);
 
   const pending = await prisma.withdrawRequest.findMany({
     where:  { userId, userRole, status: "PENDING" },
@@ -160,14 +198,15 @@ export async function rebuildPayoutRequests(userId: string, userRole: PayoutRole
   }
 
   const now = new Date();
-  for (const [period, ls] of groups) {
+  for (const [period, { from, lines: ls }] of groups) {
     const amount = r2(ls.reduce((s, l) => s + l.amount, 0));
+    const periodFromKey = from < period ? from : null;
     let id = byPeriod.get(period);
     if (id) {
-      await prisma.withdrawRequest.update({ where: { id }, data: { amount, snapshotAt: now } });
+      await prisma.withdrawRequest.update({ where: { id }, data: { amount, periodFromKey, snapshotAt: now } });
     } else {
       id = (await prisma.withdrawRequest.create({
-        data: { userId, userRole, amount, status: "PENDING", note: "Commission payout", periodKey: period, snapshotAt: now },
+        data: { userId, userRole, amount, status: "PENDING", note: "Commission payout", periodKey: period, periodFromKey, snapshotAt: now },
         select: { id: true },
       })).id;
     }

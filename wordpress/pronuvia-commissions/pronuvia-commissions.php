@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pronuvia Commissions
  * Description: Approve, reject or modify the doctor / sales rep commission of a Pronuvia order, on the WooCommerce order page.
- * Version:     1.6.1
+ * Version:     1.6.2
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
@@ -29,7 +29,8 @@
  * the payout by the difference. When the user's payout is approved in
  * Pronuvia, that row is paid out (`pronuvia_commission_paid_out`, a JSON list
  * of roles) and fixed; the admin can then only "Refund commission": take back
- * any part of it (e.g. after the order was refunded). Pronuvia takes that off
+ * any part of it without refunding the order (an order refund already takes
+ * back its share by itself). Pronuvia takes that off
  * the user's next payout (a deduction) and lists it under Rejected
  * Commission.
  */
@@ -223,7 +224,7 @@ function pronuvia_comm_box( $post_or_order ) {
 		</p>
 	<?php endif; ?>
 	<?php if ( $any_out ) : ?>
-		<p class="description">Paid out commission can no longer be changed. Refunding the order does not take it back: use Refund commission for the part to take back.</p>
+		<p class="description">Paid out commission can no longer be changed. Refunding the order (fully or in part) takes back its share of the commission by itself: Pronuvia takes it off the next payout. Use Refund commission only to take back commission without refunding the order; don't use it for a refund already made on the order, or the commission is taken back twice.</p>
 	<?php endif; ?>
 	<script>
 	( function () {
