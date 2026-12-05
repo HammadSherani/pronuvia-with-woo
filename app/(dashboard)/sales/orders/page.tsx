@@ -66,8 +66,9 @@ export default async function SalesOrdersPage({
     // After refunds: what was kept and the commission left after clawbacks
     prisma.order.aggregate({ where, _sum: { total: true, returnedTotal: true } })
       .then(r => (r._sum.total ?? 0) - (r._sum.returnedTotal ?? 0)),
-    prisma.order.aggregate({ where, _sum: { salesRepCommissionAmount: true, salesRepClawback: true } })
-      .then(r => (r._sum.salesRepCommissionAmount ?? 0) - (r._sum.salesRepClawback ?? 0)),
+    // The same rule as each row: a rejected commission counts $0, otherwise what refunds left
+    prisma.order.findMany({ where, select: { salesRepCommissionAmount: true, salesRepClawback: true, salesRepCommissionReview: true } })
+      .then(rows => Math.round(rows.reduce((s, o) => s + (o.salesRepCommissionReview === "REJECTED" ? 0 : Math.max(0, o.salesRepCommissionAmount - (o.salesRepClawback ?? 0))), 0) * 100) / 100),
     prisma.order.count({ where: { ...where, paymentStatus: "PAID" } }),
   ]);
 

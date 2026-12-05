@@ -64,8 +64,9 @@ export default async function PhysicianOrdersPage({
     // After refunds: what was kept and the commission left after clawbacks
     prisma.order.aggregate({ where, _sum: { total: true, returnedTotal: true } })
       .then(r => (r._sum.total ?? 0) - (r._sum.returnedTotal ?? 0)),
-    prisma.order.aggregate({ where, _sum: { physicianCommissionAmount: true, physicianClawback: true } })
-      .then(r => (r._sum.physicianCommissionAmount ?? 0) - (r._sum.physicianClawback ?? 0)),
+    // The same rule as each row: a rejected commission counts $0, otherwise what refunds left
+    prisma.order.findMany({ where, select: { physicianCommissionAmount: true, physicianClawback: true, physicianCommissionReview: true } })
+      .then(rows => Math.round(rows.reduce((s, o) => s + (o.physicianCommissionReview === "REJECTED" ? 0 : Math.max(0, o.physicianCommissionAmount - (o.physicianClawback ?? 0))), 0) * 100) / 100),
     prisma.order.count({ where: { ...where, paymentStatus: "PAID" } }),
   ]);
 
