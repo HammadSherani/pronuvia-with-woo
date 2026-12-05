@@ -1,9 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/utils/timezone";
-import { wpAdmin } from "@/lib/woo/admin-links";
+import { wpAdmin, adminOrderHref } from "@/lib/woo/admin-links";
 
 type Order = {
   id:               string;
@@ -43,7 +42,6 @@ function fmt(n: number) {
 }
 
 export function OrdersTableClient({ orders }: { orders: Order[] }) {
-  const router = useRouter();
 
   if (orders.length === 0) {
     return (
@@ -86,32 +84,19 @@ export function OrdersTableClient({ orders }: { orders: Order[] }) {
                 <tr
                   key={o.id}
                   // The order is handled in WooCommerce (status, refunds, notes, commission
-                  // approval): a click opens it there, in a new tab. Orders that never
-                  // reached WooCommerce open the details page here.
-                  onClick={() => {
-                    if (o.wooOrderId) window.open(wpAdmin.editOrder(o.wooOrderId), "_blank", "noopener");
-                    else router.push(`/admin/orders/${o.id}`);
-                  }}
-                  title={o.wooOrderId ? "Open in WooCommerce (new tab)" : "Open order details"}
+                  // approval): a click opens it there, in a new tab. One not in WooCommerce
+                  // yet is sent first (adminOrderHref), else its page here opens.
+                  onClick={() => window.open(o.wooOrderId ? wpAdmin.editOrder(o.wooOrderId) : adminOrderHref(o.orderNumber), "_blank", "noopener")}
+                  title="Open in WooCommerce (new tab)"
                   className={`hover:bg-gray-900/5 transition-colors cursor-pointer select-none ${isRefunded ? "opacity-60" : ""}`}
                 >
 
                   {/* Order # */}
                   <td className="pl-5 pr-4 py-4">
-                    {o.wooOrderId ? (
-                      <a href={wpAdmin.editOrder(o.wooOrderId)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                        className="font-mono text-xs font-semibold text-gray-700 hover:text-[#3DBFA4] hover:underline">
-                        {o.orderNumber} <span aria-hidden className="text-gray-400">↗</span>
-                      </a>
-                    ) : (
-                      <p className="font-mono text-xs font-semibold text-gray-700">{o.orderNumber}</p>
-                    )}
-                    {o.wooOrderId && (
-                      <a href={`/admin/orders/${o.id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/admin/orders/${o.id}`); }}
-                        className="text-[11px] text-[#3DBFA4] hover:underline">
-                        Details
-                      </a>
-                    )}
+                    <a href={o.wooOrderId ? wpAdmin.editOrder(o.wooOrderId) : adminOrderHref(o.orderNumber)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
+                      className="font-mono text-xs font-semibold text-gray-700 hover:text-[#3DBFA4] hover:underline">
+                      {o.orderNumber} <span aria-hidden className="text-gray-400">↗</span>
+                    </a>
                     {o.physician ? (
                       <p className="text-[11px] text-gray-400 mt-0.5">{o.physician.firstName} {o.physician.lastName}</p>
                     ) : o.salesRep ? (

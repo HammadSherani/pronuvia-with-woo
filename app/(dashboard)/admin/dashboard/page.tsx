@@ -4,6 +4,9 @@ import { DashboardChartsPanel } from "@/components/admin/dashboard-charts";
 import { DashboardDateFilter } from "@/components/admin/dashboard-date-filter";
 import { parseDateOnlyInTZ, formatDate, formatDateTime } from "@/lib/utils/timezone";
 import Link from "next/link";
+import { prisma } from "@/lib/db/prisma";
+import { SYNC } from "@/lib/orders/woo-sync";
+import { adminOrderHref } from "@/lib/woo/admin-links";
 
 export const metadata = { title: "Admin Dashboard – Pronuvia" };
 
@@ -30,6 +33,20 @@ const APPROVAL_STYLE: Record<string, { bg: string; color: string; label: string 
   REJECTED: { bg: "#fef2f2", color: "#dc2626", label: "Rejected" },
 };
 
+/**
+ * Paid orders that could not be created in WooCommerce yet (retried on each
+ * new order and daily), older than two minutes: shown even if the alert
+ * email got lost.
+ */
+function paidOrdersNotInWoo() {
+  return prisma.order.findMany({
+    where:   { wooOrderId: null, wooSyncStatus: { in: [SYNC.PENDING, SYNC.SYNCING] }, createdAt: { lt: new Date(Date.now() - 2 * 60 * 1000) } },
+    orderBy: { createdAt: "asc" },
+    take:    20,
+    select:  { id: true, orderNumber: true, total: true, createdAt: true, wooSyncError: true },
+  });
+}
+
 export default async function AdminDashboardPage({
   searchParams,
 }: {
@@ -39,9 +56,10 @@ export default async function AdminDashboardPage({
   const from = typeof sp.from === "string" && sp.from ? parseDateOnlyInTZ(sp.from) : undefined;
   const to   = typeof sp.to   === "string" && sp.to   ? parseDateOnlyInTZ(sp.to)   : undefined;
 
-  const [, stats] = await Promise.all([
+  const [, stats, notInWoo] = await Promise.all([
     requireAdmin(),
     getDashboardStats({ from, to }),
+    paidOrdersNotInWoo(),
   ]);
 
   const { kpis, latestOrders, latestPhysicians } = stats;
@@ -134,6 +152,26 @@ export default async function AdminDashboardPage({
             <DashboardDateFilter from={fromStr} to={toStr} />
           </div>
 
+          {notInWoo.length > 0 && (
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-800" role="alert">
+              <p className="font-bold">
+                {notInWoo.length === 20 ? "20+" : notInWoo.length} paid order{notInWoo.length === 1 ? " is" : "s are"} not in WooCommerce yet
+              </p>
+              <p className="text-xs text-red-700 mt-0.5 mb-2">
+                The card was charged and the order is saved here, but creating it in WooCommerce failed. It is retried on each new order and once a day; opening an order below tries again now.
+              </p>
+              <ul className="space-y-1">
+                {notInWoo.map((o) => (
+                  <li key={o.id} className="text-xs">
+                    <a href={adminOrderHref(o.orderNumber)} target="_blank" rel="noopener noreferrer" className="font-mono font-semibold underline">#{o.orderNumber}</a>
+                    {" · "}{fmtMoney(o.total)} · {formatDateTime(o.createdAt)}
+                    {o.wooSyncError && <span className="text-red-600"> · {o.wooSyncError.slice(0, 160)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* KPI cards */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {kpiCards.map((card) => (
@@ -198,9 +236,10 @@ export default async function AdminDashboardPage({
                   {latestOrders.map((o) => (
                     <tr key={o.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-3.5">
-                        <span className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded-lg">
-                          #{o.orderNumber}
-                        </span>
+                        <a href={adminOrderHref(o.orderNumber)} target="_blank" rel="noopener noreferrer" title="Open in WooCommerce (new tab)"
+                          className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded-lg">
+                          #{o.orderNumber} <span aria-hidden className="text-gray-400">↗</span>
+                        </a>
                       </td>
                       <td className="px-6 py-3.5">
                         <p className="text-xs font-semibold text-gray-700">{o.drName ?? o.repName ?? "—"}</p>
@@ -246,7 +285,8 @@ export default async function AdminDashboardPage({
                     </svg>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-gray-700 truncate">Order #{o.orderNumber}</p>
+                    <a href={adminOrderHref(o.orderNumber)} target="_blank" rel="noopener noreferrer" title="Open in WooCommerce (new tab)"
+                      className="block text-xs font-semibold text-gray-700 hover:underline truncate">Order #{o.orderNumber} <span aria-hidden className="text-gray-400">↗</span></a>
                     <p className="text-[11px] text-gray-400 truncate">
                       {o.drName ?? o.repName ?? "—"} · {fmtMoney(o.total)}
                     </p>

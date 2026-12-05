@@ -6,7 +6,6 @@ import {
   forwardRef, useImperativeHandle, useRef,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { stripePromise } from "@/lib/stripe/client";
@@ -176,7 +175,6 @@ type Props = {
 
 export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmail, initialAddress }: Props) {
   const { items, clearCart } = useCart();
-  const router = useRouter();
 
   const migrated = migrateAddressData({ ...EMPTY_ADDRESS, ...initialAddress });
   const [email,         setEmail]         = useState("");
@@ -224,13 +222,14 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
     expectedTotal:   totals.total,
   }) : null;
 
-  // The order is placed: say so while the orders page opens (the emptied cart would show "Nothing to checkout")
+  // The order is placed: say so while its WooCommerce order opens (the emptied cart would show "Nothing to checkout")
   const [placedOrder, setPlacedOrder] = useState<string | null>(null);
   const handleCardSuccess = (orderNumber: string) => {
     toast.success("Order placed successfully!");
     setPlacedOrder(orderNumber);
     clearCart();
-    router.push(`/admin/orders/by-number/${orderNumber}`);
+    // A full page load: it ends in WP admin (signed in), a different site
+    window.location.assign(`/admin/orders/by-number/${orderNumber}`);
   };
 
   useEffect(() => {
@@ -265,7 +264,7 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
     stripeRef.current?.submit();
   };
 
-  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/admin/orders/by-number/${placedOrder}`} linkLabel="View order" />;
+  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/admin/orders/by-number/${placedOrder}`} linkLabel="Open the order in WooCommerce" />;
 
   if (items.length === 0) {
     return (

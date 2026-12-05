@@ -8,6 +8,7 @@ import { Pagination }            from "@/components/shared/pagination";
 import { parsePagination }       from "@/lib/pagination";
 import { Suspense }              from "react";
 import { formatDate }            from "@/lib/utils/timezone";
+import { adminOrderHref } from "@/lib/woo/admin-links";
 
 export const metadata = { title: "Medical Rep Orders – Pronuvia Admin" };
 
@@ -141,10 +142,13 @@ export default async function SalesRepOrdersPage({ params, searchParams }: Props
                   return (
                     <tr key={o.id} className="relative hover:bg-gray-50/80 transition-colors cursor-pointer">
                       <td className="px-4 py-3">
-                        <Link
-                          href={`/admin/orders/${o.id}`}
+                        <a
+                          href={adminOrderHref(o.orderNumber)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Open in WooCommerce (new tab)"
                           className="absolute inset-0"
-                          aria-label={`View order #${o.orderNumber}`}
+                          aria-label={`Open order #${o.orderNumber} in WooCommerce`}
                         />
                         <span className="font-mono text-xs font-semibold text-gray-700">
                           #{o.orderNumber}

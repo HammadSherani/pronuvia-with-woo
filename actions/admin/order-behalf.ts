@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { sendNewOrderToWoo, SYNC } from "@/lib/orders/woo-sync";
+import { syncOrderToWoo, retryPendingWooOrders, SYNC } from "@/lib/orders/woo-sync";
 import { Prisma } from "@/generated/prisma/client";
 import { stripe } from "@/lib/stripe/server";
 import { takeCardQuote } from "@/lib/checkout/card-payment";
@@ -131,8 +131,10 @@ export async function confirmBehalfCardOrder(
     if (done) return { success: true, orderNumber: done.orderNumber };
     throw e;
   }
-  // Then into WooCommerce, once the response is sent; a failure is retried
-  after(() => sendNewOrderToWoo(created.id));
+  // Then into WooCommerce right away, so the admin lands on the WooCommerce
+  // order (a failure is retried: below, on each new order and by the cron)
+  await syncOrderToWoo(created.id).catch((e) => console.error("[behalf order] WooCommerce send failed:", e));
+  after(() => retryPendingWooOrders(5));
 
   // Send confirmation email to patient; CC physician
   if (customerEmail) {

@@ -21,3 +21,10 @@ export const wpAdmin = {
   // High-performance order storage (HPOS) is on
   editOrder:   (wooId: number) => sso(`admin.php?page=wc-orders&action=edit&id=${wooId}`),
 };
+
+/**
+ * An order link in the admin area: opens the order in WooCommerce (signed
+ * in). An order not in WooCommerce yet is sent first; if that fails, this
+ * site's order page opens instead. Use with target="_blank".
+ */
+export const adminOrderHref = (orderNumber: string) => `/admin/orders/by-number/${encodeURIComponent(orderNumber)}`;
