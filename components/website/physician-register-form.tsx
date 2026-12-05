@@ -5,6 +5,7 @@ import { Country, State } from "country-state-city";
 import toast from "react-hot-toast";
 import { registerPhysician, type RegisterPhysicianState } from "@/actions/website/register-physician";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
+import { addressLabels } from "@/components/shared/address-fields";
 
 const ALL_COUNTRIES = Country.getAllCountries();
 
@@ -265,7 +266,7 @@ export function PhysicianRegisterForm() {
 
       {/* City + State */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-         <Field label="State / Province" error={e.state?.[0]}>
+         <Field label={addressLabels(countryIso).region} error={e.state?.[0]}>
           {states.length > 0 ? (
             <select
               name="state"
@@ -290,7 +291,7 @@ export function PhysicianRegisterForm() {
 
       {/* Zip + Phone */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Zip Code" error={e.zipCode?.[0]}>
+        <Field label={addressLabels(countryIso).postcode} error={e.zipCode?.[0]}>
           <input required name="zipCode" placeholder="90001" defaultValue={state?.values?.zipCode} className={e.zipCode ? inpErr : inp} />
         </Field>
         <Field label="Phone" error={e.phone?.[0]}>

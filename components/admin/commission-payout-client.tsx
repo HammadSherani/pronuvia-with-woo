@@ -478,8 +478,10 @@ function TablePagination({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function CommissionPayoutClient({ pending: initialPending, rejected, currentMonth, rejectedCommission, monthLabel, locked = false, testAccounts = [], notifyAllCount = 0, needsReview = [], openPeriodKey }: Props) {
-  const [pending,      setPending]     = useState(initialPending);
+export function CommissionPayoutClient({ pending: initialPending, rejected: allRejected, currentMonth: allCurrentMonth, rejectedCommission: allRejectedCommission, monthLabel, locked = false, testAccounts = [], notifyAllCount = 0, needsReview = [], openPeriodKey }: Props) {
+  const [allPending,   setPending]     = useState(initialPending);
+  // Search by name or email: narrows every list on this page
+  const [query,        setQuery]       = useState("");
   const [selected,     setSelected]    = useState<Set<string>>(new Set());
   const [bulkModal,    setBulkModal]   = useState(false);
   const [ordersModal,  setOrdersModal] = useState<{ name: string; period: string; orders: OrderRow[]; rejected?: boolean } | null>(null);
@@ -495,6 +497,21 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
 
   const removeRow  = (id: string)      => { setPending((p) => p.filter((r) => r.id !== id)); setSelected((s) => { const n = new Set(s); n.delete(id); return n; }); };
   const removeRows = (ids: string[])   => { const set = new Set(ids); setPending((p) => p.filter((r) => !set.has(r.id))); setSelected(new Set()); };
+
+  const q = query.trim().toLowerCase();
+  const matches = (name: string, email: string) => !q || name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+  const fullName = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
+  // One person's payouts stay together: by name, then oldest month first
+  const pending = allPending
+    .filter((r) => matches(fullName(r.user), r.user.email))
+    .sort((a, b) =>
+      fullName(a.user).localeCompare(fullName(b.user), "en", { sensitivity: "base" })
+      || a.userId.localeCompare(b.userId)
+      || (a.periodKey ?? "").localeCompare(b.periodKey ?? ""));
+  const currentMonth       = allCurrentMonth.filter((e) => matches(e.userName, e.userEmail));
+  const rejectedCommission = allRejectedCommission.filter((e) => matches(e.userName, e.userEmail));
+  const rejected           = allRejected.filter((r) => matches(fullName(r.user), r.user.email));
+  const onSearch = (v: string) => { setQuery(v); setSelected(new Set()); setPendingPage(1); setCurrentPage(1); setRejectedPage(1); };
 
   // Everything the approval needs (incl. checking/savings, personal/business)
   const hasBank       = (r: PendingRow) => bankDetailsComplete(r.user);
@@ -575,6 +592,26 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
         </div>
       )}
 
+      {/* Search: one person's payouts, this month's commission and rejected commission */}
+      <div className="mb-5 flex items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="Search by name or email"
+            aria-label="Search by name or email"
+            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:border-gray-900 focus:ring-1 focus:ring-gray-900/30"
+          />
+        </div>
+        {q && (
+          <button type="button" onClick={() => onSearch("")} className="text-xs text-gray-400 hover:text-gray-600">Clear search</button>
+        )}
+      </div>
+
       {/* ══ 1. Commission Payout (one request per user and commission month) ══ */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-3">
@@ -637,7 +674,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <p className="text-sm text-gray-400">All caught up — no pending payouts</p>
+              <p className="text-sm text-gray-400">{q ? "No pending payouts match your search" : "All caught up — no pending payouts"}</p>
             </div>
           ) : (
             <>

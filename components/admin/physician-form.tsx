@@ -2,6 +2,7 @@
 
 import { BankTypeFields } from "@/components/admin/bank-type-fields";
 import { BANK_REQUIRED_NOTE } from "@/lib/bank/labels";
+import { addressLabels } from "@/components/shared/address-fields";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -446,7 +447,7 @@ export function PhysicianForm({
             <FE msg={e.city?.[0]} />
           </div>
           <div>
-            <label className={lbl}>ZIP Code<Req /></label>
+            <label className={lbl}>{addressLabels(selectedCountry).postcode}<Req /></label>
             <input name="zipCode" className={icls(e.zipCode?.[0])} placeholder="90001" defaultValue={state?.values?.zipCode ?? defaults?.zipCode} />
             <FE msg={e.zipCode?.[0]} />
           </div>
@@ -470,7 +471,7 @@ export function PhysicianForm({
             <FE msg={e.country?.[0]} />
           </div>
           <div>
-            <label className={lbl}>State / Province<Req /></label>
+            <label className={lbl}>{addressLabels(selectedCountry).region}<Req /></label>
             {statesForCountry.length > 0 ? (
               <select
                 name="state"
@@ -491,7 +492,7 @@ export function PhysicianForm({
                 value={selectedState}
                 onChange={(ev) => setSelectedState(ev.target.value)}
                 className={icls(e.state?.[0])}
-                placeholder="State / Province"
+                placeholder={addressLabels(selectedCountry).region}
               />
             )}
             <FE msg={e.state?.[0]} />
