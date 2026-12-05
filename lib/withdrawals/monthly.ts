@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { getLocalDateParts } from "@/lib/utils/timezone";
+import { payoutPeriodLabel } from "@/lib/commission/period-label";
 
 export type PayoutRole = "SALES_REP" | "PHYSICIAN";
 export type PayoutStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -88,9 +89,9 @@ export function monthlyPayoutRequestId(userId: string, userRole: PayoutRole, per
 }
 
 /** The commission month a payout is for: its periodKey ("2026-10" → "October 2026"), else the older note / date. */
-export function parsePayoutPeriod(note: string | null | undefined, fallbackDate: Date, periodKey?: string | null): string {
-  const key = periodKey?.match(/^(\d{4})-(\d{2})$/);
-  if (key) return new Date(Date.UTC(Number(key[1]), Number(key[2]) - 1, 15)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+export function parsePayoutPeriod(note: string | null | undefined, fallbackDate: Date, periodKey?: string | null, periodFromKey?: string | null): string {
+  const label = payoutPeriodLabel(periodKey, periodFromKey);
+  if (label) return label;
   const match = note?.match(/^Auto withdrawal\s*(?:-|\u2013|\u2014)\s*(.+)$/i);
   return match?.[1]?.trim() || fallbackDate.toLocaleDateString("en-US", {
     month: "long",

@@ -36,13 +36,13 @@ export default async function CommissionPayoutPage() {
     prisma.withdrawRequest.findMany({
       where:   { status: "PENDING" },
       orderBy: [{ periodKey: "asc" }, { createdAt: "desc" }],
-      select:  { id: true, userId: true, userRole: true, amount: true, note: true, createdAt: true, periodKey: true },
+      select:  { id: true, userId: true, userRole: true, amount: true, note: true, createdAt: true, periodKey: true, periodFromKey: true },
     }),
     // REJECTED payout requests
     prisma.withdrawRequest.findMany({
       where:   { status: "REJECTED" },
       orderBy: { createdAt: "desc" },
-      select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, periodKey: true },
+      select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, periodKey: true, periodFromKey: true },
     }),
     // Sales rep commissions awaiting the admin's review (WP order page), any month
     prisma.order.findMany({
@@ -190,13 +190,22 @@ export default async function CommissionPayoutPage() {
   // ── Build PENDING PAYOUT rows (previous months) ───────────────────────────
   type UserInfo = { firstName: string; lastName: string; email: string; bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null; bankAccountType: string | null; bankOwnershipType: string | null; bankNotifyRequested: boolean };
 
+  // Deductions in each pending payout (shown with the amount and in the Approve dialog)
+  const deductionLines = pendingWithdrawals.length ? await prisma.commissionLine.findMany({
+    where:  { payoutId: { in: pendingWithdrawals.map((r) => r.id) }, status: "PENDING", kind: "DEDUCTION" },
+    select: { payoutId: true, orderNumber: true, amount: true },
+  }) : [];
+  const deductionsOf = new Map<string, { orderNumber: string | null; amount: number }[]>();
+  for (const l of deductionLines) deductionsOf.set(l.payoutId!, [...(deductionsOf.get(l.payoutId!) ?? []), { orderNumber: l.orderNumber, amount: l.amount }]);
+
   const pending = pendingWithdrawals.flatMap((r) => {
     const user = r.userRole === "PHYSICIAN" ? docMap.get(r.userId) : repMap.get(r.userId);
     if (!user) return [];
     const orders = r.userRole === "PHYSICIAN" ? (docOrderMap.get(r.userId) ?? []) : (repOrderMap.get(r.userId) ?? []);
     return [{
       id: r.id, userId: r.userId, userRole: r.userRole as "PHYSICIAN" | "SALES_REP",
-      amount: r.amount, note: r.note, createdAt: r.createdAt.toISOString(), periodKey: r.periodKey,
+      amount: r.amount, note: r.note, createdAt: r.createdAt.toISOString(), periodKey: r.periodKey, periodFromKey: r.periodFromKey,
+      deductions: deductionsOf.get(r.id) ?? [],
       user: user as UserInfo, orders,
     }];
   });
@@ -206,7 +215,7 @@ export default async function CommissionPayoutPage() {
     if (!user) return [];
     return [{
       id: r.id, userId: r.userId, userRole: r.userRole as "PHYSICIAN" | "SALES_REP",
-      amount: r.amount, note: r.note, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), periodKey: r.periodKey,
+      amount: r.amount, note: r.note, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), periodKey: r.periodKey, periodFromKey: r.periodFromKey,
       user: user as UserInfo,
     }];
   });

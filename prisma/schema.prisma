@@ -473,6 +473,8 @@ model WithdrawRequest {
   note                     String?
   adminNote                String?
   periodKey                String?
+  /// First month of a payout that spans months (a deduction larger than its oldest month); null for one month
+  periodFromKey            String?
   snapshotAt               DateTime?
   notificationStatus       PayoutNotificationStatus @default(PENDING)
   notificationAttempts     Int                      @default(0)

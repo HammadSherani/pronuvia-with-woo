@@ -6,10 +6,13 @@ import { bankDetailsComplete } from "@/lib/bank/labels";
 import { rebuildPayoutRequests, settledKey, type PayoutRole } from "./lines";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+// A payout that spans months has many lines, each updated in turn: more than
+// Prisma's 5 s default can take
+const TX_OPTS = { maxWait: 10_000, timeout: 30_000 };
 
 export type DecidedPayout = {
   id: string; amount: number; userId: string; userRole: Role;
-  note: string | null; createdAt: Date; snapshotAt: Date | null; periodKey: string | null;
+  note: string | null; createdAt: Date; snapshotAt: Date | null; periodKey: string | null; periodFromKey: string | null;
   /** Orders whose commission is now paid out (to tell WooCommerce) */
   paidOutOrderIds: string[];
 };
@@ -24,7 +27,7 @@ export async function approvePayout(requestId: string, opts: { adminNote?: strin
   const result = await prisma.$transaction(async (tx) => {
     const request = await tx.withdrawRequest.findUnique({
       where:  { id: requestId },
-      select: { id: true, status: true, userId: true, userRole: true, note: true, createdAt: true, periodKey: true },
+      select: { id: true, status: true, userId: true, userRole: true, note: true, createdAt: true, periodKey: true, periodFromKey: true },
     });
     if (!request || request.status !== "PENDING") return null;
 
@@ -42,6 +45,10 @@ export async function approvePayout(requestId: string, opts: { adminNote?: strin
       throw new Error(`This payout changed to $${amount.toFixed(2)} (a refund or approval came in). Reload the page and check it again.`);
     }
     if (!lines.length || amount <= 0) throw new Error("Nothing to pay: the deductions in this payout are larger than the commission.");
+    // Never pay while the person owes money overall (deductions waiting elsewhere)
+    const all = await tx.commissionLine.aggregate({ where: { userId: request.userId, userRole: request.userRole, status: "PENDING" }, _sum: { amount: true } });
+    const total = r2(all._sum.amount ?? 0);
+    if (total < 0) throw new Error(`Nothing can be paid: deductions are larger than the commission waiting, so this person owes $${(-total).toFixed(2)} overall. New commission covers that first.`);
 
     // Claim it: a second click pays nothing
     const claimed = await tx.withdrawRequest.updateMany({
@@ -76,7 +83,7 @@ export async function approvePayout(requestId: string, opts: { adminNote?: strin
       });
     }
     return { ...request, amount, snapshotAt: now, paidOutOrderIds: orderIds };
-  });
+  }, TX_OPTS);
   return result;
 }
 
@@ -89,7 +96,7 @@ export async function rejectPayout(requestId: string, opts: { adminNote?: string
   const result = await prisma.$transaction(async (tx) => {
     const request = await tx.withdrawRequest.findUnique({
       where:  { id: requestId },
-      select: { id: true, status: true, userId: true, userRole: true, note: true, createdAt: true, periodKey: true },
+      select: { id: true, status: true, userId: true, userRole: true, note: true, createdAt: true, periodKey: true, periodFromKey: true },
     });
     if (!request || request.status !== "PENDING") return null;
     const lines = await tx.commissionLine.findMany({ where: { payoutId: requestId, status: "PENDING" }, select: { id: true, kind: true, amount: true } });
@@ -111,7 +118,7 @@ export async function rejectPayout(requestId: string, opts: { adminNote?: string
     const carry = lines.filter((l) => l.kind === "DEDUCTION").map((l) => l.id);
     if (carry.length) await tx.commissionLine.updateMany({ where: { id: { in: carry } }, data: { payoutId: null } });
     return { ...request, amount, snapshotAt: now, paidOutOrderIds: [] };
-  });
+  }, TX_OPTS);
   if (result) await rebuildPayoutRequests(result.userId, result.userRole as PayoutRole);
   return result;
 }

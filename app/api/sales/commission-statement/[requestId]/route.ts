@@ -15,7 +15,7 @@ export async function GET(
   // Fetch the withdraw request — must belong to this sales rep and be APPROVED
   const request = await prisma.withdrawRequest.findUnique({
     where: { id: requestId },
-    select: { id: true, userId: true, userRole: true, amount: true, note: true, status: true, createdAt: true, snapshotAt: true, periodKey: true },
+    select: { id: true, userId: true, userRole: true, amount: true, note: true, status: true, createdAt: true, snapshotAt: true, periodKey: true, periodFromKey: true },
   });
 
   if (
@@ -43,7 +43,7 @@ export async function GET(
     requestId: request.id,
   });
 
-  const period = parsePayoutPeriod(request.note, request.snapshotAt ?? request.createdAt, request.periodKey);
+  const period = parsePayoutPeriod(request.note, request.snapshotAt ?? request.createdAt, request.periodKey, request.periodFromKey);
 
   const pdfBuf = await generateCommissionStatementPdf({
     recipientName:   `${rep.firstName} ${rep.lastName}`,

@@ -8,6 +8,7 @@ import { OrderStatus } from "@/generated/prisma/enums";
 import { formatDate, formatMonthYear } from "@/lib/utils/timezone";
 import { getPayoutStatementOrders } from "@/lib/withdrawals/statement";
 import { periodKeyOf } from "@/lib/commission/lines";
+import { payoutPeriodLabel, deductionBreakdown } from "@/lib/commission/period-label";
 
 export const metadata = { title: "Withdrawal Orders – Pronuvia Admin" };
 
@@ -77,7 +78,12 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
 
   const user     = rep ?? physician;
   const userName = user ? `${user.firstName} ${user.lastName}` : "Unknown";
-  const period   = parsePeriod(request.note, request.createdAt);
+  const period   = payoutPeriodLabel(request.periodKey, request.periodFromKey) ?? parsePeriod(request.note, request.createdAt);
+  // Deductions taken off this payout (refunds after an earlier payout)
+  const deductions = request.status === "PENDING" ? await prisma.commissionLine.findMany({
+    where:  { payoutId: request.id, status: "PENDING", kind: "DEDUCTION" },
+    select: { orderNumber: true, amount: true },
+  }) : [];
 
   // The orders this payout covers, with the commission actually paid for each
   // (after refund clawbacks): the same list as the PDF statement, so the
@@ -166,6 +172,7 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
               userName={userName}
               userEmail={user?.email ?? ""}
               period={period}
+              breakdown={deductionBreakdown(request.amount, deductions)}
               locked={payoutsLockedFor(user?.email)}
               unfinished={!!request.periodKey && request.periodKey >= periodKeyOf(new Date())}
             />
@@ -195,7 +202,7 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
         </div>
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4">
           <p className="text-xs text-gray-400 mb-1">Total Commission</p>
-          <p className="text-xl font-bold text-emerald-600">{fmt(totalCommission)}</p>
+          <p className={`text-xl font-bold ${totalCommission < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmt(totalCommission)}</p>
         </div>
       </div>
 
@@ -257,11 +264,14 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
                       {fmt(order.total)}
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <p className="text-sm font-bold text-emerald-600">{fmt(commAmt)}</p>
+                      <p className={`text-sm font-bold ${commAmt < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmt(commAmt)}</p>
+                      {commAmt < 0 && (
+                        <p className="text-[10px] text-red-500">Deduction · taken back (refund / cancellation after payout)</p>
+                      )}
                       {order.excluded && (
                         <p className="text-[10px] font-semibold text-red-500">{order.excluded} · not included</p>
                       )}
-                      {order.fullCommission - commAmt > 0.004 && (
+                      {commAmt >= 0 && order.fullCommission - commAmt > 0.004 && (
                         <p className="text-[10px] text-orange-500">
                           <span className="line-through text-gray-400 mr-1">{fmt(order.fullCommission)}</span>
                           −{fmt(order.fullCommission - commAmt)} refunded

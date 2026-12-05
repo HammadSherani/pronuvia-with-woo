@@ -9,6 +9,7 @@ import { updateWithdrawRequest, bulkUpdateWithdrawals } from "@/actions/admin/ma
 import { notifyUserAddBank, notifyAllWithoutBank } from "@/actions/admin/notify-bank";
 import { NeedsReviewSection, type NeedsReviewEntry } from "@/components/admin/needs-review-section";
 import { formatDate, formatMonthYear } from "@/lib/utils/timezone";
+import { payoutPeriodLabel, deductionBreakdown, type PayoutDeduction } from "@/lib/commission/period-label";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -42,8 +43,12 @@ export type PendingRow = {
   amount:    number;
   note:      string | null;
   createdAt: string;
-  /** The commission month ("2026-10") */
+  /** The commission month ("2026-10"); the last one when it spans months */
   periodKey?: string | null;
+  /** First month of a payout that spans months (deductions larger than its oldest month) */
+  periodFromKey?: string | null;
+  /** Deductions taken off this payout */
+  deductions?: PayoutDeduction[];
   user:      UserInfo;
   orders:    OrderRow[];
 };
@@ -57,6 +62,7 @@ export type RejectedRow = {
   adminNote: string | null;
   createdAt: string;
   periodKey?: string | null;
+  periodFromKey?: string | null;
   user:      UserInfo;
 };
 
@@ -104,9 +110,9 @@ function fmt(n: number) {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
-function parsePeriod(note: string | null, createdAt: string, periodKey?: string | null): string {
-  const key = periodKey?.match(/^(\d{4})-(\d{2})$/);
-  if (key) return new Date(Date.UTC(Number(key[1]), Number(key[2]) - 1, 15)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+function parsePeriod(note: string | null, createdAt: string, periodKey?: string | null, periodFromKey?: string | null): string {
+  const label = payoutPeriodLabel(periodKey, periodFromKey);
+  if (label) return label;
   if (note) {
     const m = note.match(/Auto withdrawal\s*[–-]\s*(.+)/i);
     if (m) return m[1].trim();
@@ -251,7 +257,8 @@ function ActionModal({
   const [note, setNote]         = useState("");
   const [payEarly, setPayEarly] = useState(false);
   const [busy, startTransition] = useTransition();
-  const period                  = parsePeriod(row.note, row.createdAt, row.periodKey);
+  const period                  = parsePeriod(row.note, row.createdAt, row.periodKey, row.periodFromKey);
+  const breakdown               = deductionBreakdown(row.amount, row.deductions);
   const isApprove               = action === "APPROVED";
   const needsTick               = isApprove && unfinished && !payEarly;
 
@@ -281,6 +288,11 @@ function ActionModal({
             ? `Approve ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})?`
             : `Reject the ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})? Its commission will not be paid; any deduction in it moves to the next payout.`}
         </p>
+        {breakdown && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 mb-4 text-xs text-red-700 font-medium">
+            {breakdown}. {isApprove ? "The deduction is taken off this payout." : ""}
+          </div>
+        )}
         {isApprove && unfinished && (
           <UnfinishedMonthWarning text={`${period} is not finished yet. Its orders can still be refunded or cancelled, and more commission can still be approved for it, so it is normally paid after the month ends.`} checked={payEarly} onChange={setPayEarly} />
         )}
@@ -645,7 +657,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {pagedPending.map((row) => {
-                    const period    = parsePeriod(row.note, row.createdAt, row.periodKey);
+                    const period    = parsePeriod(row.note, row.createdAt, row.periodKey, row.periodFromKey);
                     const rowHasBank = hasBank(row);
                     const isChecked  = selected.has(row.id);
                     return (
@@ -702,7 +714,13 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                         {/* Amount */}
                         <td className="px-5 py-3.5 text-right">
                           <span className={`text-base font-black ${row.amount < 0 ? "text-red-600" : "text-gray-800"}`}>{fmt(row.amount)}</span>
-                          {row.amount <= 0 && <p className="text-[11px] text-gray-400">Deduction, taken off the next payout</p>}
+                          {!!row.deductions?.length && (
+                            <p className="text-[11px] text-red-500">
+                              incl. −{fmt(-row.deductions.reduce((s, d) => s + d.amount, 0))} deduction
+                              {[...new Set(row.deductions.map((d) => d.orderNumber).filter(Boolean))].map((n) => ` #${n}`).join(",")}
+                            </p>
+                          )}
+                          {row.amount <= 0 && <p className="text-[11px] text-gray-400">{row.amount < 0 ? `Owes ${fmt(-row.amount)}: taken off the next commission` : "Nothing to pay"}</p>}
                         </td>
                         {/* Actions */}
                         <td className="px-5 py-3.5">
@@ -742,7 +760,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                               type="button"
                               onClick={() => setActionModal({ row, action: "APPROVED" })}
                               disabled={rowLocked(row) || row.amount <= 0}
-                              title={rowLocked(row) ? "Payouts are locked" : row.amount <= 0 ? "Only deductions: they come off this user's next payout" : undefined}
+                              title={rowLocked(row) ? "Payouts are locked" : row.amount <= 0 ? "Deductions are larger than the commission: nothing to pay until new commission covers them" : undefined}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
                             >
                               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -974,7 +992,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
                       <p className="text-[11px] text-gray-400 truncate">{r.user.email}</p>
                     </td>
                     <td className="px-4 py-3"><RoleBadge role={r.userRole} /></td>
-                    <td className="px-4 py-3 text-xs text-gray-600 font-medium">{parsePeriod(r.note, r.createdAt, r.periodKey)}</td>
+                    <td className="px-4 py-3 text-xs text-gray-600 font-medium">{parsePeriod(r.note, r.createdAt, r.periodKey, r.periodFromKey)}</td>
                     <td className="px-4 py-3 text-sm font-bold text-gray-700">{fmt(r.amount)}</td>
                     <td className="px-4 py-3 text-xs text-gray-400">
                       {formatDate(r.createdAt, { year: "2-digit" })}
@@ -999,7 +1017,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected, curr
           count={selected.size}
           totalAmount={selectedTotal}
           unfinishedCount={selectedRows.filter(unfinished).length}
-          unfinishedLabel={[...new Set(selectedRows.filter(unfinished).map((r) => parsePeriod(r.note, r.createdAt, r.periodKey)))].join(" / ")}
+          unfinishedLabel={[...new Set(selectedRows.filter(unfinished).map((r) => parsePeriod(r.note, r.createdAt, r.periodKey, r.periodFromKey)))].join(" / ")}
           busy={bulkBusy}
           onClose={() => setBulkModal(false)}
           onConfirm={handleBulkApprove}

@@ -15,6 +15,7 @@ export type ApprovedPayoutRequest = {
   createdAt: Date;
   snapshotAt?: Date | null;
   periodKey?: string | null;
+  periodFromKey?: string | null;
 };
 
 function errorMessage(error: unknown): string {
@@ -73,7 +74,7 @@ export async function sendPayoutApprovalEmail(
       periodKey: request.periodKey,
       requestId: request.id,
     });
-    const period = parsePayoutPeriod(request.note, snapshotAt, request.periodKey);
+    const period = parsePayoutPeriod(request.note, snapshotAt, request.periodKey, request.periodFromKey);
     const pdfOrders = orders.map((order) => ({
       orderNumber: order.orderNumber,
       createdAt: order.createdAt.toISOString(),
@@ -149,6 +150,7 @@ export async function processPendingPayoutNotifications(limit = 25) {
       createdAt: true,
       snapshotAt: true,
       periodKey: true,
+      periodFromKey: true,
       notificationAttempts: true,
       notificationLastAttemptAt: true,
     },
