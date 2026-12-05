@@ -291,16 +291,32 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
     if (typeof p === "string") continue;
 
     const wallet = order.paymentMethod === "WALLET";
-    const card   = !wallet && !!order.stripePaymentIntentId;
+    const how    = wooRefundKind(refund, { wallet, stripe: !!order.stripePaymentIntentId });
     const done = await record(order, p, {
-      refundNumber: count + 1, amount, method: wallet ? "wallet" : card ? "stripe" : "manual",
+      refundNumber: count + 1, amount, method: how === "card" ? "stripe" : how === "wallet" ? "wallet" : "manual",
       reason: refund.reason || "Refunded in WooCommerce", wooRefundId: refund.id, source: "woocommerce",
     });
-    if (!done || amount <= 0 || wallet) continue;
-    if (card) await refundCard(done.id, { first: true });
-    else await alert(order.orderNumber, `Order ${order.orderNumber} refunded in WP admin: no card payment to refund`,
-      `A $${amount.toFixed(2)} refund was made on order ${order.orderNumber} in WP admin. The order has no Stripe payment, so no money was sent back automatically: return it to the customer by hand.`);
+    if (!done || amount <= 0) continue;
+    if (how === "card") await refundCard(done.id, { first: true });
+    else if (how === "no-card") await alert(order.orderNumber, `Order ${order.orderNumber}: card refund asked, but no card payment found`,
+      `A $${amount.toFixed(2)} refund was made "via Stripe" on order ${order.orderNumber} in WP admin, but this site has no Stripe payment for the order, so no money was sent back automatically: return it to the customer by hand.`);
+    // "manual": only a record of money already returned outside the system
   }
+}
+
+/**
+ * What a refund made in WP admin means for the money, the same as on login2:
+ * - "Refund … via Stripe" (WooCommerce went through the order's gateway, so
+ *   refunded_payment is true) sends the amount back to the card ("card"), or,
+ *   with no Stripe payment on our side, can't ("no-card": the team is told);
+ * - "Refund … manually" only records money already returned outside the
+ *   system ("manual"): the card is never touched;
+ * - wallet orders: the refund goes back to the wallet ("wallet").
+ */
+export function wooRefundKind(refund: { refunded_payment?: boolean }, order: { wallet: boolean; stripe: boolean }): "card" | "no-card" | "manual" | "wallet" {
+  if (order.wallet) return "wallet";
+  if (refund.refunded_payment !== true) return "manual";
+  return order.stripe ? "card" : "no-card";
 }
 
 function alert(orderNumber: string, subject: string, text: string) {

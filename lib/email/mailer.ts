@@ -5,6 +5,8 @@ import fs         from "fs";
 import path       from "path";
 import { prisma } from "@/lib/db/prisma";
 import { EmailLogStatus } from "@/generated/prisma/enums";
+import { randomUUID } from "node:crypto";
+import { sendViaWordPress, wordpressMailActive } from "./wordpress";
 
 // Parse "Name <email@x.com>" or plain "email@x.com" into { name?, email }
 function parseFromAddress(raw: string): { email: string; name?: string } {
@@ -54,7 +56,7 @@ async function logEmail(entry: {
   type?:           string;
   relatedId?:      string;
   status:          "SENT" | "FAILED" | "BLOCKED";
-  provider?:       "sendgrid" | "smtp";
+  provider?:       "sendgrid" | "smtp" | "wordpress";
   errorMessage?:   string;
   responsePayload?: unknown;
 }) {
@@ -157,6 +159,42 @@ export async function sendMail(opts: {
       attachmentBytes -= droppedBytes;
       console.warn(`[mailer] dropping oversized attachment "${dropped.filename}" (${(droppedBytes / 1024 / 1024).toFixed(1)}MB) to stay under the email size limit`);
     }
+  }
+
+  // ── WordPress (WP_MAIL_KEY): every email goes out through the WP site's
+  // wp_mail() / WP Mail SMTP, like the site's own. No SendGrid / SMTP fallback:
+  // the client wants one sending path.
+  if (wordpressMailActive()) {
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "https://pronuvia.vercel.app").replace(/\/$/, "");
+    const res = await sendViaWordPress({
+      id:          randomUUID(),
+      to:          opts.to,
+      cc:          ccUnique,
+      bcc:         bccUnique,
+      subject:     opts.subject,
+      html:        opts.html.replace(/cid:pronuvia-logo/g, `${appUrl}/assets/logo.png`),
+      from:        parseFromAddress(rawFrom),
+      replyTo,
+      attachments: resolvedAttachments.filter((a) => a.content !== undefined).map((a) => ({
+        filename: a.filename, content: a.content!.toString("base64"), type: a.type ?? "application/octet-stream",
+      })),
+    });
+    if (res.ok) {
+      console.log(`[mailer/wordpress] ${res.blocked ? "stopped by the staging guard" : "sent"}:`, opts.to, "| subject:", opts.subject);
+      await logEmail({
+        to: opts.to, subject: opts.subject, type: opts.type, relatedId: opts.relatedId,
+        status: res.blocked ? "BLOCKED" : "SENT", provider: "wordpress",
+        errorMessage: res.blocked ? "Not sent: stopped by the staging guard on the WordPress copy" : undefined,
+        responsePayload: { status: res.status },
+      });
+      return res.blocked ? { blocked: true as const } : { sent: true as const, provider: "wordpress" as const };
+    }
+    console.error("[mailer/wordpress] FAILED:", opts.to, "|", res.error);
+    await logEmail({
+      to: opts.to, subject: opts.subject, type: opts.type, relatedId: opts.relatedId,
+      status: "FAILED", provider: "wordpress", errorMessage: res.error, responsePayload: { status: res.status },
+    });
+    throw new Error(`Email not sent through WordPress: ${res.error}`);
   }
 
   // ── SendGrid (preferred — works on Vercel / serverless) ───────────────────

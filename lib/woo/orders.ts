@@ -182,6 +182,8 @@ export type WooRefund = {
   reason:     string;
   line_items: { product_id: number; variation_id: number; quantity: number; total: string }[];
   meta_data:  WooMeta[];
+  /** True when the refund went through the order's payment gateway ("Refund … via Stripe"), false for "Refund … manually" */
+  refunded_payment?: boolean;
 };
 
 export const REFUND_ID_KEY = "pronuvia_refund_id";

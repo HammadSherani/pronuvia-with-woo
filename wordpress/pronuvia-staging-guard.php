@@ -1,15 +1,17 @@
 <?php
 /**
  * Plugin Name: Pronuvia Staging Guard
- * Description: For a COPY of the live site only. Sends no email and calls no outside service (Stripe, HubSpot, Jetpack, FedEx, WooCommerce Shipping…), except the Pronuvia app and wordpress.org, so nothing done on the copy reaches real customers or the client's accounts.
- * Version:     1.0.0
+ * Description: For a COPY of the live site only. Sends no email (except to the test addresses in PRONUVIA_GUARD_MAIL_ALLOW) and calls no outside service (Stripe, HubSpot, Jetpack, FedEx, WooCommerce Shipping…), except the Pronuvia app and wordpress.org, so nothing done on the copy reaches real customers or the client's accounts.
+ * Version:     1.1.0
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
  * A must-use plugin: put this file in wp-content/mu-plugins/ of the copy
  * (never on the live site). It is on before any other plugin, so even the
  * live site's plugins that come with the copy can't send anything:
- *   - every wp_mail() is stopped (and counted as sent, so nothing retries);
+ *   - every wp_mail() is stopped (and counted as sent, so nothing retries),
+ *     except an email whose recipients are all in PRONUVIA_GUARD_MAIL_ALLOW
+ *     (wp-config.php, comma-separated: the test accounts);
  *   - every outgoing HTTP request is stopped, except to this site itself,
  *     wordpress.org, *.vercel.app and the hosts in PRONUVIA_GUARD_ALLOW
  *     (wp-config.php: define( 'PRONUVIA_GUARD_ALLOW', 'app.example.com' );
@@ -57,11 +59,43 @@ function pronuvia_guard_http( $pre, $args, $url ) {
 	return new WP_Error( 'pronuvia_staging_guard', 'Blocked on the staging copy: ' . $host );
 }
 
-// Email: none at all (reported as sent, so nothing queues it again)
+/** Every recipient of a wp_mail() call: to, plus Cc / Bcc from the headers, lower case. */
+function pronuvia_guard_recipients( $atts ) {
+	$raw     = isset( $atts['to'] ) ? ( is_array( $atts['to'] ) ? implode( ',', $atts['to'] ) : (string) $atts['to'] ) : '';
+	$headers = isset( $atts['headers'] ) ? $atts['headers'] : array();
+	$headers = is_array( $headers ) ? $headers : explode( "\n", str_replace( "\r\n", "\n", (string) $headers ) );
+	foreach ( $headers as $h ) {
+		if ( preg_match( '/^\s*(cc|bcc)\s*:(.*)$/i', (string) $h, $m ) ) {
+			$raw .= ',' . $m[2];
+		}
+	}
+	$out = array();
+	foreach ( explode( ',', $raw ) as $a ) {
+		// "Name <a@x.com>" → a@x.com
+		if ( preg_match( '/<([^>]+)>/', $a, $m ) ) {
+			$a = $m[1];
+		}
+		$a = strtolower( trim( $a ) );
+		if ( '' !== $a ) {
+			$out[] = $a;
+		}
+	}
+	return $out;
+}
+
+// Email: none, except when every recipient is in PRONUVIA_GUARD_MAIL_ALLOW
+// (wp-config.php: define( 'PRONUVIA_GUARD_MAIL_ALLOW', 'test@example.com, …' );),
+// the test accounts. A stopped email is reported as sent, so nothing queues it
+// again; $GLOBALS['pronuvia_guard_blocked_mail'] tells the Pronuvia Mail plugin.
 add_filter( 'pre_wp_mail', 'pronuvia_guard_mail', 1, 2 );
 function pronuvia_guard_mail( $null, $atts ) {
-	$to = isset( $atts['to'] ) ? ( is_array( $atts['to'] ) ? implode( ', ', $atts['to'] ) : $atts['to'] ) : '';
-	pronuvia_guard_log( 'mail', $to . ' — ' . ( $atts['subject'] ?? '' ) );
+	$allow = defined( 'PRONUVIA_GUARD_MAIL_ALLOW' ) ? array_filter( array_map( 'trim', explode( ',', strtolower( (string) PRONUVIA_GUARD_MAIL_ALLOW ) ) ) ) : array();
+	$to    = pronuvia_guard_recipients( $atts );
+	if ( $allow && $to && ! array_diff( $to, $allow ) ) {
+		return $null;   // only test addresses: let WordPress (WP Mail SMTP) send it
+	}
+	$GLOBALS['pronuvia_guard_blocked_mail'] = true;
+	pronuvia_guard_log( 'mail', implode( ', ', $to ) . ' — ' . ( $atts['subject'] ?? '' ) );
 	return true;
 }
 
@@ -75,5 +109,5 @@ function pronuvia_guard_notice() {
 	foreach ( array_slice( array_reverse( $log ), 0, 5 ) as $e ) {
 		$rows .= '<li><code>' . esc_html( $e['at'] . ' ' . $e['kind'] . ' ' . $e['what'] ) . '</code></li>';
 	}
-	echo '<div class="notice notice-error"><p><strong>Staging guard active:</strong> this is a copy of the live site. No email is sent and no outside service is called (only the Pronuvia app and wordpress.org). Stopped so far: ' . count( $log ) . ( $log ? ' (latest below)' : '' ) . '.</p>' . ( $rows ? '<ul>' . $rows . '</ul>' : '' ) . '</div>';
+	echo '<div class="notice notice-error"><p><strong>Staging guard active:</strong> this is a copy of the live site. No email is sent (except to the test addresses in PRONUVIA_GUARD_MAIL_ALLOW) and no outside service is called (only the Pronuvia app and wordpress.org). Stopped so far: ' . count( $log ) . ( $log ? ' (latest below)' : '' ) . '.</p>' . ( $rows ? '<ul>' . $rows . '</ul>' : '' ) . '</div>';
 }

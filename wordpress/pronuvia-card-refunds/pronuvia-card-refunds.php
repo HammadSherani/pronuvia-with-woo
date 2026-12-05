@@ -1,17 +1,17 @@
 <?php
 /**
  * Plugin Name: Pronuvia Card Refunds
- * Description: Orders paid by card on the Pronuvia portal (payment method "pronuvia_stripe") get a "Refund … via Pronuvia (card)" button on the WooCommerce order page instead of "Refund … manually". The refund is recorded in WooCommerce as usual; the Pronuvia portal then sends the money back to the card in Stripe and adds an order note with the Stripe refund id (or the reason it failed, retried daily). This payment method is never offered at the WooCommerce checkout.
- * Version:     1.0.0
+ * Description: Orders paid by card on the Pronuvia portal (payment method "pronuvia_stripe") get a "Refund … via Stripe" button on the WooCommerce order page, next to "Refund … manually", the same as on login2. "Via Stripe" sends the money back to the card: the Pronuvia portal refunds it in Stripe and adds an order note with the Stripe refund id (or the reason it failed, retried daily). "Manually" only records a refund already made outside the system; the card is not touched. This payment method is never offered at the WooCommerce checkout.
+ * Version:     1.1.0
  * Author:      Pronuvia
  * Requires PHP: 7.4
  * WC requires at least: 8.0
  *
  * Why: the card payment is taken by the Pronuvia portal (Stripe), not by a
- * WooCommerce payment plugin, so WooCommerce had no gateway for these orders
- * and only offered "Refund manually", which looked as if the card would not
- * be credited. It always was: the portal refunds the card for every refund
- * made here (lib/orders/refunds.ts). This plugin only names that properly.
+ * WooCommerce payment plugin, so without a gateway WooCommerce only offers
+ * "Refund manually". With it, a refund through this gateway is saved with
+ * refunded_payment = true, and the portal refunds the card only for those
+ * (lib/orders/refunds.ts, wooRefundKind).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -27,8 +27,9 @@ add_action(
 
 			public function __construct() {
 				$this->id                 = 'pronuvia_stripe';
-				$this->method_title       = 'Pronuvia (card)';
-				$this->method_description = 'Card payments taken on the Pronuvia portal (Stripe). Refunds made on the order page are sent back to the card by the portal. Not offered at checkout.';
+				// WooCommerce names the refund button after method_title: "Refund $… via Stripe"
+				$this->method_title       = 'Stripe';
+				$this->method_description = 'Card payments taken on the Pronuvia portal (Stripe). "Refund … via Stripe" on the order page sends the money back to the card (the portal does it in Stripe); "Refund … manually" only records it. Not offered at checkout.';
 				$this->title              = 'Credit / Debit Card';
 				$this->has_fields         = false;
 				$this->supports           = array( 'refunds' );
@@ -45,9 +46,9 @@ add_action(
 			}
 
 			/**
-			 * The refund is recorded by WooCommerce; the Pronuvia portal picks it up
-			 * (webhook / refresh) and refunds the card in Stripe, then notes the result
-			 * on the order. Nothing to call from here.
+			 * Returning true makes WooCommerce save the refund with refunded_payment;
+			 * the Pronuvia portal picks it up (webhook / refresh), refunds the card in
+			 * Stripe and notes the result on the order. Nothing to call from here.
 			 */
 			public function process_refund( $order_id, $amount = null, $reason = '' ) {
 				return true;

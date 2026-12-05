@@ -78,7 +78,9 @@ Gray (`gray-elephant-251225.hostingersite.com`) live site ki **poori copy** bant
   - **1.5.0**: WP par order refund (partial / full) → commission refund wale hisse ke barabar khud kat-ti hai, har stage par (payout ke baad wallet minus); WP box mein "−$X order refunded" aur history mein "Order refunded — commission cut"
 - [ ] **Pronuvia SSO plugin** (dashboard se WP admin bina password): Plugins → Add New → Upload `wordpress/pronuvia-sso.zip` → Activate; `wp-config.php` mein `define( 'PRONUVIA_SSO_SECRET', '<WOO_SSO_SECRET wali value>' );`. Pronuvia admin aur WP admin user ka email ek hi ho (warna `define( 'PRONUVIA_SSO_USER', '<WP username>' );`)
 - [ ] **Pronuvia Store Access plugin** (login2 ka snippet "Hide product data feed from logged-out visitors" Store API ko 401 deta hai; ye sirf hamare server ki key wali request ko chhoot deta hai, warna checkout par shipping / total nahi aayega): Plugins → Upload `wordpress/pronuvia-store-access.zip` → Activate; `wp-config.php` mein `define( 'PRONUVIA_STORE_API_KEY', '<WOO_STORE_API_KEY wali value>' );` (value: `D:\claude-tmp\store-api-key.txt`). Check: login2 par test cart se shipping options aayen
-- [ ] **Pronuvia Card Refunds plugin** (WooCommerce order par "Refund … via Pronuvia (card)"; card ka refund portal Stripe se karta hai aur order note likhta hai): Plugins → Upload `wordpress/pronuvia-card-refunds.zip` → Activate. Payments mein "Pronuvia (card)" band hi rahe
+- [ ] **Pronuvia Card Refunds plugin 1.1.0 (zaroori)** (WooCommerce order par "Refund … via Stripe" = card par paisa wapas, portal Stripe se karta hai aur order note likhta hai; "Refund … manually" = sirf record, card ko nahi chhoota, login2 jaisa): Plugins → Upload `wordpress/pronuvia-card-refunds.zip` → Activate. Payments mein "Stripe" (pronuvia_stripe) band hi rahe. Is ke baghair nayi site ke orders ka card refund WP se nahi hoga
+- [ ] **Pronuvia Mail plugin** (nayi site ki saari emails login2 ke `wp_mail` / WP Mail SMTP se, `info@pronuvia.com`): Plugins → Upload `wordpress/pronuvia-mail.zip` → Activate; `wp-config.php` mein `define( 'PRONUVIA_MAIL_KEY', '<WP_MAIL_KEY wali value>' );` (value: `D:\claude-tmp\wp-mail-key.txt`, login2 ke liye naya bana lein). Check: admin → Email Logs mein provider "wordpress", status SENT
+- [ ] **Emails ek hi dafa:** client ko di hui list ke mutabiq WooCommerce → Settings → Emails mein duplicate emails band (nayi site wali ya WooCommerce wali, ek). "New order" ka recipient `sales2.pronuvia@gmail.com` (login2 jaisa); MLM plugin band hone se us ki commission email bhi band
 - [ ] **Shipping:** client ke 25 Nov ke US options (USPS Priority, FedEx Express Saver, FedEx 2Day + snippet #17) login2 par pehle se hain; kuch na badlein (FedEx plugin nazuk hai)
 - [ ] Optional (WP developer): hamara order number WP admin mein (Sequential Order Numbers / snippet), "Shipped" status, coupon par "Kis ke liye" field
 
@@ -96,7 +98,8 @@ Gray (`gray-elephant-251225.hostingersite.com`) live site ki **poori copy** bant
 | `WOO_STORE_API_KEY` | wahi jo login2 ke `wp-config.php` ke `PRONUVIA_STORE_API_KEY` mein (`D:\claude-tmp\store-api-key.txt`) |
 | `PAYOUTS_LOCKED` | `1` jab tak client Needs review aur payouts check na kar le; `PAYOUTS_TEST_ACCOUNTS` aur `EMAIL_ALLOWLIST` **khaali** (production) |
 | `WOO_SSO_SECRET` | random, wahi jo `wp-config.php` ke `PRONUVIA_SSO_SECRET` mein (khaali ho to WP links password maangenge) |
-| `SENDGRID_API_KEY` (ya `SMTP_*`), `SMTP_FROM`, `MAIL_REPLY_TO` | live |
+| `WP_MAIL_KEY` | wahi jo login2 ke `wp-config.php` ke `PRONUVIA_MAIL_KEY` mein: set ho to **har email WordPress (WP Mail SMTP) se**, SendGrid / SMTP istemal nahi hote |
+| `SMTP_FROM`, `MAIL_REPLY_TO` | live (From / Reply-To jo WordPress ko diye jate hain). `SENDGRID_API_KEY` / `SMTP_*` khaali (client SendGrid nahi chahta) |
 | `PAYOUT_TIMEZONE` | jaise abhi |
 | `CLOUDINARY_*` | jaise abhi |
 
