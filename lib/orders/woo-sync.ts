@@ -18,7 +18,7 @@ export const SYNC = {
   SYNCED:  "SYNCED",
 } as const;
 
-const ALERT_TO = "sales1.pronuvia@gmail.com";
+const ALERT_TO = "sales2.pronuvia@gmail.com";
 // A send still marked SYNCING after this long died midway; it may be retried
 const STALE_MS = 10 * 60 * 1000;
 

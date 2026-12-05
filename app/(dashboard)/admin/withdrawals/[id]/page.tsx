@@ -9,6 +9,7 @@ import { formatDate, formatMonthYear } from "@/lib/utils/timezone";
 import { getPayoutStatementOrders } from "@/lib/withdrawals/statement";
 import { periodKeyOf } from "@/lib/commission/lines";
 import { payoutPeriodLabel, deductionBreakdown } from "@/lib/commission/period-label";
+import { adminOrderHref } from "@/lib/woo/admin-links";
 
 export const metadata = { title: "Withdrawal Orders – Pronuvia Admin" };
 
@@ -280,15 +281,15 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
                       <p className="text-[10px] text-gray-400">{commRate}%</p>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
+                      <a
+                        href={adminOrderHref(order.orderNumber)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open in WooCommerce (new tab)"
                         className="inline-flex items-center gap-1 text-xs font-medium text-[#5BB8D4] hover:text-[#3a9db8] transition-colors"
                       >
-                        View
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                        </svg>
-                      </Link>
+                        View <span aria-hidden>↗</span>
+                      </a>
                     </td>
                   </tr>
                 );

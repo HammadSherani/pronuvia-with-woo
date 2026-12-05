@@ -355,8 +355,8 @@ export default async function AdminOrderDetailPage({ params }: Props) {
                         WooCommerce order ↗
                       </a>
                     ) : order.wooSyncStatus ? (
-                      <p className="mt-1.5 text-xs text-amber-700">
-                        Not in WooCommerce yet; it is retried automatically.
+                      <p className="mt-1.5 text-xs text-red-700">
+                        Paid, but not in WooCommerce yet: sending it failed. It is retried on each new order and once a day, and the team was emailed (sales2). Reload this page from the Orders list to try again now.
                         {order.wooSyncError && <span className="text-amber-600"> Last error: {order.wooSyncError}</span>}
                       </p>
                     ) : null}
