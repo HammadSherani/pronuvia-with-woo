@@ -9,17 +9,15 @@ export default async function CheckoutPage() {
 
   const rep = await prisma.salesRepresentative.findUnique({
     where:  { id: session.userId },
-    select: {
-      shippingAddress: true,
-      billingAddress:  true,
-      commission:      true,
-    },
+    select: { commission: true },
   });
 
+  // The address starts empty every time, as for doctors: the rep usually
+  // ships to a patient, a different address each order (only the country is set)
   return (
     <CheckoutClient
-      savedShippingAddress={rep?.shippingAddress ?? ""}
-      savedBillingAddress={rep?.billingAddress ?? ""}
+      savedShippingAddress=""
+      savedBillingAddress=""
       commission={rep?.commission ?? 0}
     />
   );
