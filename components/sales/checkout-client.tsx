@@ -20,7 +20,6 @@ import {
 import { stripePromise } from "@/lib/stripe/client";
 import { useCart } from "@/lib/cart/cart-context";
 import { confirmCardOrder } from "@/actions/sales-rep/confirm-card-order";
-import { saveCheckoutAddress } from "@/actions/sales-rep/save-address";
 import { useCheckoutQuote, checkoutSubmission, type CheckoutPayload } from "@/lib/checkout/use-checkout-quote";
 import { AddressFields, EMPTY_ADDRESS, migrateAddressData, serializeAddress } from "@/components/shared/address-fields";
 import type { AddressData } from "@/components/shared/address-fields";
@@ -273,18 +272,10 @@ export function CheckoutClient({
   }) : null;
 
 
-  // Remember the address used for this order so the next checkout starts
-  // from it instead of always falling back to the (possibly stale) profile
-  // address. Best-effort — never blocks the order-success flow.
-  const rememberAddress = () => {
-    saveCheckoutAddress({ shipping: shipTo, billing }).catch(() => {});
-  };
-
   // The order is placed: say so while the invoice opens (the emptied cart would show "Nothing to checkout")
   const [placedOrder, setPlacedOrder] = useState<string | null>(null);
   const handleCardSuccess = (orderNumber: string) => {
     toast.success("Order placed successfully!");
-    rememberAddress();
     setPlacedOrder(orderNumber);
     clearCart();
     router.push(`/sales/invoice/${orderNumber}`);
