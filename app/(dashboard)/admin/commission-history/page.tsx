@@ -1,7 +1,7 @@
 import { requireAdmin }          from "@/lib/auth/dal";
 import { prisma }               from "@/lib/db/prisma";
 import { PageHeader }           from "@/components/admin/page-header";
-import { CommissionHistoryClient } from "@/components/admin/commission-history-client";
+import { CommissionHistoryClient, type HistoryRow, type OrderRow } from "@/components/admin/commission-history-client";
 
 export const metadata = { title: "Payout History – Pronuvia Admin" };
 
@@ -12,17 +12,19 @@ function fmt(n: number) {
 export default async function CommissionHistoryPage() {
   await requireAdmin();
 
-  // Only APPROVED requests — these are completed payouts
+  // Only APPROVED requests — these are completed payouts. snapshotAt is when
+  // the payout was approved (createdAt is when the payout was first drawn up).
   const approved = await prisma.withdrawRequest.findMany({
     where:   { status: "APPROVED" },
     orderBy: { createdAt: "desc" },
-    select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true },
+    select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, snapshotAt: true },
   });
+  const paidOn = (r: { snapshotAt: Date | null; createdAt: Date }) => r.snapshotAt ?? r.createdAt;
 
   const repIds = [...new Set(approved.filter((r) => r.userRole === "SALES_REP").map((r) => r.userId))];
   const docIds = [...new Set(approved.filter((r) => r.userRole === "PHYSICIAN").map((r) => r.userId))];
 
-  const [reps, physicians] = await Promise.all([
+  const [reps, physicians, lines] = await Promise.all([
     repIds.length
       ? prisma.salesRepresentative.findMany({
           where:  { id: { in: repIds } },
@@ -35,93 +37,80 @@ export default async function CommissionHistoryPage() {
           select: { id: true, firstName: true, lastName: true, email: true },
         })
       : [],
+    // What each payout paid: its own commission lines (orders, deductions, adjustments)
+    approved.length
+      ? prisma.commissionLine.findMany({
+          where:  { payoutId: { in: approved.map((r) => r.id) } },
+          select: { payoutId: true, orderId: true, orderNumber: true, kind: true, amount: true, periodKey: true, note: true },
+        })
+      : [],
   ]);
 
   const repMap = new Map(reps.map((r) => [r.id, r]));
   const docMap = new Map(physicians.map((p) => [p.id, p]));
 
-  const [repOrders, docOrders] = await Promise.all([
-    repIds.length
-      ? prisma.order.findMany({
-          where:   { salesRepId: { in: repIds }, salesRepCommissionAmount: { gt: 0 }, status: { notIn: ["REFUNDED", "CANCELLED"] } },
-          select:  { salesRepId: true, orderNumber: true, createdAt: true, salesRepCommissionAmount: true, salesRepCommissionRate: true },
-          orderBy: { createdAt: "asc" },
-        })
-      : [],
-    docIds.length
-      ? prisma.order.findMany({
-          where:   { physicianId: { in: docIds }, physicianCommissionAmount: { gt: 0 }, status: { notIn: ["REFUNDED", "CANCELLED"] } },
-          select:  { physicianId: true, orderNumber: true, createdAt: true, physicianCommissionAmount: true, physicianCommissionRate: true },
-          orderBy: { createdAt: "asc" },
-        })
-      : [],
-  ]);
+  // Order dates for the lines that point at an order on this site
+  const orderIds = [...new Set(lines.map((l) => l.orderId).filter((x): x is string => !!x))];
+  const orderDates = new Map(
+    (orderIds.length
+      ? await prisma.order.findMany({ where: { id: { in: orderIds } }, select: { id: true, createdAt: true } })
+      : []
+    ).map((o) => [o.id, o.createdAt.toISOString()]),
+  );
 
-  type OrderRow = { orderNumber: string; createdAt: string; amount: number; rate: number };
-
-  const repOrderMap = new Map<string, OrderRow[]>();
-  const docOrderMap = new Map<string, OrderRow[]>();
-
-  for (const o of repOrders) {
-    const id  = o.salesRepId!;
-    const arr = repOrderMap.get(id) ?? [];
-    arr.push({ orderNumber: o.orderNumber, createdAt: o.createdAt.toISOString(), amount: o.salesRepCommissionAmount ?? 0, rate: o.salesRepCommissionRate ?? 0 });
-    repOrderMap.set(id, arr);
-  }
-  for (const o of docOrders) {
-    const id  = o.physicianId!;
-    const arr = docOrderMap.get(id) ?? [];
-    arr.push({ orderNumber: o.orderNumber, createdAt: o.createdAt.toISOString(), amount: o.physicianCommissionAmount ?? 0, rate: o.physicianCommissionRate ?? 0 });
-    docOrderMap.set(id, arr);
+  const linesByPayout = new Map<string, OrderRow[]>();
+  for (const l of lines) {
+    const arr = linesByPayout.get(l.payoutId!) ?? [];
+    arr.push({
+      orderNumber: l.orderNumber ?? "",
+      kind:        l.kind,
+      periodKey:   l.periodKey,
+      createdAt:   l.orderId ? orderDates.get(l.orderId) ?? null : null,
+      amount:      l.amount,
+      note:        l.note,
+    });
+    linesByPayout.set(l.payoutId!, arr);
   }
 
-  // One row per user — all payouts merged, all orders included
-  const grouped = new Map<string, {
-    id:          string;
-    userRole:    "PHYSICIAN" | "SALES_REP";
-    userId:      string;
-    amount:      number;
-    payoutCount: number;
-    note:        string | null;
-    adminNote:   string | null;
-    createdAt:   string;
-    user:        { firstName: string; lastName: string; email: string };
-    orders:      OrderRow[];
-  }>();
+  // One row per user — all their payouts merged, with the lines those payouts paid
+  const grouped = new Map<string, HistoryRow & { userId: string }>();
 
   for (const request of approved) {
     const user = request.userRole === "PHYSICIAN" ? docMap.get(request.userId) : repMap.get(request.userId);
     if (!user) continue;
 
     const key = `${request.userRole}:${request.userId}`;
+    const date = paidOn(request).toISOString();
 
     if (!grouped.has(key)) {
-      // First time seeing this user — initialise with ALL their orders
-      const allOrders = request.userRole === "PHYSICIAN"
-        ? (docOrderMap.get(request.userId) ?? [])
-        : (repOrderMap.get(request.userId) ?? []);
-
       grouped.set(key, {
         id:          request.id,
         userRole:    request.userRole as "PHYSICIAN" | "SALES_REP",
         userId:      request.userId,
         amount:      0,
         payoutCount: 0,
+        orderCount:  0,
         note:        request.note,
         adminNote:   request.adminNote,
-        createdAt:   request.createdAt.toISOString(),
+        createdAt:   date,
         user:        { firstName: user.firstName, lastName: user.lastName, email: user.email },
-        orders:      allOrders,
+        orders:      [],
       });
     }
 
     const current = grouped.get(key)!;
     current.amount      += Number(request.amount || 0);
     current.payoutCount += 1;
-    // Track most-recent payout date
-    if (new Date(request.createdAt) > new Date(current.createdAt)) {
-      current.createdAt = request.createdAt.toISOString();
+    current.orders.push(...(linesByPayout.get(request.id) ?? []));
+    // Most recent payout: its approval date and its note
+    if (date > current.createdAt) {
+      current.createdAt = date;
+      current.adminNote = request.adminNote;
     }
+  }
+  // Orders paid: each order once (an order can appear again as a deduction)
+  for (const g of grouped.values()) {
+    g.orderCount = new Set(g.orders.filter((o) => o.amount > 0 && o.orderNumber && (o.kind === "ORDER" || o.kind === "OLD_SITE")).map((o) => o.orderNumber)).size;
   }
 
   const rows = [...grouped.values()].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

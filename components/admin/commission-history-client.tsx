@@ -1,18 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { formatDate, formatDateLong, formatMonthYear, getLocalDateParts } from "@/lib/utils/timezone";
+import { formatDate, formatDateLong, formatMonthYear } from "@/lib/utils/timezone";
 
-type OrderRow = { orderNumber: string; createdAt: string; amount: number; rate: number };
+/** One commission line a payout paid: an order, a deduction or an adjustment. */
+export type OrderRow = {
+  orderNumber: string;
+  kind:        "ORDER" | "DEDUCTION" | "ADJUSTMENT" | "OLD_SITE";
+  periodKey:   string;          // commission month "YYYY-MM"
+  createdAt:   string | null;   // the order's date, when the order is on this site
+  amount:      number;          // signed: a deduction is negative
+  note:        string | null;
+};
 
 export type HistoryRow = {
   id:          string;
   userRole:    "PHYSICIAN" | "SALES_REP";
   amount:      number;
   payoutCount: number;
+  orderCount:  number;          // orders paid in these payouts
   note:        string | null;
   adminNote:   string | null;
-  createdAt:   string;
+  createdAt:   string;          // when the latest payout was approved
   user:        { firstName: string; lastName: string; email: string };
   orders:      OrderRow[];
 };
@@ -73,12 +82,12 @@ function TablePagination({
 // ── Statement Modal ───────────────────────────────────────────────────────────
 function StatementModal({ row, onClose }: { row: HistoryRow; onClose: () => void }) {
 
-  // Group orders by month, newest first
+  // Group the paid lines by commission month, newest first
   const monthMap = new Map<string, { label: string; orders: typeof row.orders }>();
   for (const o of row.orders) {
-    const p     = getLocalDateParts(new Date(o.createdAt));
-    const key   = `${p.year}-${String(p.month).padStart(2, "0")}`;
-    const label = formatMonthYear(o.createdAt);
+    const key   = o.periodKey;
+    const [y, m] = key.split("-").map(Number);
+    const label = y && m ? formatMonthYear(new Date(Date.UTC(y, m - 1, 15))) : key;
     const entry = monthMap.get(key) ?? { label, orders: [] };
     entry.orders.push(o);
     monthMap.set(key, entry);
@@ -87,7 +96,6 @@ function StatementModal({ row, onClose }: { row: HistoryRow; onClose: () => void
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([, v]) => v);
 
-  const grandTotal = row.orders.reduce((s, o) => s + o.amount, 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -126,7 +134,7 @@ function StatementModal({ row, onClose }: { row: HistoryRow; onClose: () => void
         {/* Admin note */}
         {row.adminNote && (
           <div className="mx-6 mt-4 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-600">
-            <span className="font-bold text-gray-500 uppercase tracking-wide text-[10px]">Admin Note: </span>
+            <span className="font-bold text-gray-500 uppercase tracking-wide text-[10px]">Note to {row.userRole === "PHYSICIAN" ? "the doctor" : "the Medical Rep"} (latest payout): </span>
             {row.adminNote}
           </div>
         )}
@@ -135,34 +143,42 @@ function StatementModal({ row, onClose }: { row: HistoryRow; onClose: () => void
         <div className="overflow-y-auto flex-1 px-6 py-4 space-y-4">
           {row.orders.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 text-center">
-              <p className="text-sm text-gray-400">No commission orders found for this period</p>
+              <p className="text-sm text-gray-400">No commission lines found for these payouts</p>
             </div>
           ) : monthGroups.map((group) => {
             const groupTotal = group.orders.reduce((s, o) => s + o.amount, 0);
+            const groupOrders = new Set(group.orders.filter((o) => o.amount > 0 && o.orderNumber).map((o) => o.orderNumber)).size;
             return (
               <div key={group.label} className="border border-gray-100 rounded-xl overflow-hidden">
                 {/* Month header */}
                 <div className="flex items-center justify-between px-4 py-2.5 bg-gray-50 border-b border-gray-100">
                   <span className="text-xs font-bold text-gray-700">{group.label}</span>
                   <div className="flex items-center gap-3">
-                    <span className="text-[10px] text-gray-400">{group.orders.length} order{group.orders.length !== 1 ? "s" : ""}</span>
-                    <span className="text-xs font-black text-emerald-600">{fmt(groupTotal)}</span>
+                    <span className="text-[10px] text-gray-400">{groupOrders} order{groupOrders !== 1 ? "s" : ""}</span>
+                    <span className={`text-xs font-black ${groupTotal < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmt(groupTotal)}</span>
                   </div>
                 </div>
                 {/* Orders */}
                 <table className="w-full text-sm">
                   <tbody className="divide-y divide-gray-50">
-                    {group.orders.map((o) => (
-                      <tr key={o.orderNumber} className="hover:bg-gray-50/50 transition-colors">
+                    {group.orders.map((o, i) => (
+                      <tr key={`${o.orderNumber}-${o.kind}-${i}`} className="hover:bg-gray-50/50 transition-colors">
                         <td className="px-4 py-2.5">
-                          <span className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded-lg">
-                            #{o.orderNumber}
-                          </span>
+                          {o.orderNumber ? (
+                            <span className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded-lg">
+                              #{o.orderNumber}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-gray-600">Adjustment</span>
+                          )}
+                          {o.kind === "DEDUCTION" && <span className="ml-2 text-[10px] font-semibold text-red-600">Deduction</span>}
+                          {o.kind === "ADJUSTMENT" && o.orderNumber && <span className="ml-2 text-[10px] font-semibold text-gray-500">Adjustment</span>}
+                          {o.note && o.kind !== "ORDER" && o.kind !== "OLD_SITE" && <span className="block text-[10px] text-gray-400 mt-1 truncate" title={o.note}>{o.note}</span>}
                         </td>
                         <td className="px-4 py-2.5 text-xs text-gray-400">
-                          {formatDate(o.createdAt)}
+                          {o.createdAt ? formatDate(o.createdAt) : ""}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-bold text-emerald-600 text-sm">{fmt(o.amount)}</td>
+                        <td className={`px-4 py-2.5 text-right font-bold text-sm ${o.amount < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmt(o.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -175,7 +191,7 @@ function StatementModal({ row, onClose }: { row: HistoryRow; onClose: () => void
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-gray-50/60 rounded-b-2xl">
           <span className="text-xs text-gray-400">
-            {row.orders.length} commission order{row.orders.length !== 1 ? "s" : ""} · {monthGroups.length} month{monthGroups.length !== 1 ? "s" : ""}
+            {row.orderCount} order{row.orderCount !== 1 ? "s" : ""} paid · {monthGroups.length} month{monthGroups.length !== 1 ? "s" : ""}
           </span>
           <div className="text-right">
             <p className="text-xs text-gray-400">Amount Paid Out</p>
@@ -286,11 +302,11 @@ export function CommissionHistoryClient({ rows }: Props) {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                         View Statement
-                        <span className="text-[10px] text-gray-400 font-normal">({r.orders.length} orders)</span>
+                        <span className="text-[10px] text-gray-400 font-normal">({r.orderCount} order{r.orderCount !== 1 ? "s" : ""})</span>
                       </button>
                       {r.adminNote && (
                         <p className="text-[11px] text-gray-400 italic mt-0.5 truncate" title={r.adminNote}>
-                          Note: {r.adminNote}
+                          Note to {r.userRole === "PHYSICIAN" ? "doctor" : "rep"}: {r.adminNote}
                         </p>
                       )}
                     </td>
