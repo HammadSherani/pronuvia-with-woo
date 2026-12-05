@@ -280,8 +280,8 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
           </Field>
         </div>
 
-        <Field label="Fax *" error={e.fax?.[0]}>
-          <input name="fax" required defaultValue={p.fax ?? ""} className={e.fax ? inpErr : inp} />
+        <Field label="Fax (Optional)" error={e.fax?.[0]}>
+          <input name="fax" defaultValue={p.fax ?? ""} className={e.fax ? inpErr : inp} />
         </Field>
       </div>
 
@@ -316,8 +316,8 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
           </Field>
         </div>
 
-        <Field label="Website" error={e.websiteLink?.[0]}>
-          <input name="websiteLink" type="url" defaultValue={p.websiteLink ?? ""} className={e.websiteLink ? inpErr : inp} />
+        <Field label="Website (Optional)" error={e.websiteLink?.[0]}>
+          <input name="websiteLink" inputMode="url" placeholder="www.yourclinic.com" defaultValue={p.websiteLink ?? ""} className={e.websiteLink ? inpErr : inp} />
         </Field>
 
         {/* Specialties */}

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { requireSalesRep } from "@/lib/auth/dal";
 import { z } from "zod";
+import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 import { hashPassword } from "@/lib/auth/password";
 import { CreatePhysicianSchema } from "@/lib/validations/physician";
 import { Role, ApprovalStatus } from "@/generated/prisma/enums";
@@ -73,14 +74,9 @@ export async function salesRepAddPhysician(
     ? {}
     : (z.flattenError(validated.error).fieldErrors as Record<string, string[]>);
 
-  if (!raw.phone?.trim())          allErrors.phone          ??= ["Phone number is required."];
-  if (!raw.nameOfPractice?.trim()) allErrors.nameOfPractice ??= ["Name of practice is required."];
-  if (!raw.license?.trim())        allErrors.license        ??= ["License number is required."];
-  if (!raw.addressOne?.trim())     allErrors.addressOne     ??= ["Address line 1 is required."];
-  if (!raw.city?.trim())           allErrors.city           ??= ["City is required."];
+  // Same rules as sign-up, the doctor's Edit Profile and the admin form
+  for (const [k, v] of Object.entries(doctorFieldErrors(raw))) allErrors[k] ??= v;
   if (!raw.country?.trim())        allErrors.country        ??= ["Country is required."];
-  if (!raw.state?.trim())          allErrors.state          ??= ["State is required."];
-  if (!raw.zipCode?.trim())        allErrors.zipCode        ??= ["ZIP code is required."];
   if (validated.success && validated.data.fieldsOfSpeciality.length === 0) {
     allErrors.fieldsOfSpeciality ??= ["Please enter at least one specialty and click the Add button"];
   }
@@ -136,7 +132,7 @@ export async function salesRepAddPhysician(
         isApproved:  ApprovalStatus.PENDING,
         addedByRole: Role.SALES_REP,
         salesRepId:  session.userId,
-        websiteLink: rest.websiteLink || null,
+        websiteLink: storedWebsite(rest.websiteLink),
       },
     });
   } catch (err) {
