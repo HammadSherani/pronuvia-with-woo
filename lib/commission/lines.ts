@@ -216,3 +216,22 @@ export async function commissionSummary(userId: string, userRole: PayoutRole) {
   const sum = (s: string) => r2(rows.find((r) => r.status === s)?._sum.amount ?? 0);
   return { pending: sum("PENDING"), needsReview: sum("NEEDS_REVIEW"), paid: sum("PAID") };
 }
+
+/**
+ * The doctor / rep dashboard cards, from the same lines as the Commission
+ * page: paid out, pending (approved and not paid yet, less what is to be
+ * taken back: can be negative) and earned = paid + pending. "waiting" and
+ * "takeBack" split pending for the card's note.
+ */
+export async function dashboardCommission(userId: string, userRole: PayoutRole) {
+  const lines = await prisma.commissionLine.findMany({
+    where:  { userId, userRole, status: { in: ["PENDING", "PAID"] } },
+    select: { status: true, amount: true },
+  });
+  const sum = (f: (l: (typeof lines)[number]) => boolean) => r2(lines.filter(f).reduce((s, l) => s + l.amount, 0));
+  const paid     = sum((l) => l.status === "PAID");
+  const pending  = sum((l) => l.status === "PENDING");
+  const waiting  = sum((l) => l.status === "PENDING" && l.amount > 0);
+  const takeBack = sum((l) => l.status === "PENDING" && l.amount < 0);
+  return { earned: r2(paid + pending), pending, waiting, takeBack, paid };
+}

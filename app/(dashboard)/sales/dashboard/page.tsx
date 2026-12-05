@@ -1,6 +1,7 @@
 ﻿import Link from "next/link";
 import { requireSalesRep } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
+import { dashboardCommission } from "@/lib/commission/lines";
 import { ApprovalStatus } from "@/generated/prisma/enums";
 import { formatDate, formatDateLong } from "@/lib/utils/timezone";
 import { CommissionByPhysician } from "@/components/sales/commission-by-physician";
@@ -26,7 +27,7 @@ export default async function SalesDashboardPage({
   const sp = await searchParams;
   const session = await requireSalesRep();
 
-  const [totalPhysicians, pendingPhysicians, rep, recentPhysicians, pendingCommissionOrders, totalPaidOut] = await Promise.all([
+  const [totalPhysicians, pendingPhysicians, rep, recentPhysicians, commission] = await Promise.all([
     prisma.partneringPhysician.count({ where: { salesRepId: session.userId } }),
     prisma.partneringPhysician.count({ where: { salesRepId: session.userId, isApproved: ApprovalStatus.PENDING } }),
     prisma.salesRepresentative.findUnique({
@@ -39,26 +40,16 @@ export default async function SalesDashboardPage({
       take: 5,
       select: { id: true, firstName: true, lastName: true, email: true, isApproved: true, createdAt: true },
     }),
-    prisma.order.findMany({
-      where: {
-        salesRepId: session.userId,
-        commissionPaid: false,
-        status: { notIn: ["REFUNDED", "CANCELLED"] },
-      },
-      select: { id: true, salesRepCommissionAmount: true, salesRepClawback: true, salesRepCommissionReview: true },
-    }),
-    prisma.withdrawRequest.aggregate({
-      where: { userId: session.userId, userRole: "SALES_REP", status: "APPROVED" },
-      _sum: { amount: true },
-    }).then((r) => r._sum.amount ?? 0),
+    // The same commission lines as the Commission page
+    dashboardCommission(session.userId, "SALES_REP"),
   ]);
 
-  // A partly refunded order still pays what is left of its commission;
-  // rejected commission pays nothing
-  const totalPending = pendingCommissionOrders
-    .filter((o) => o.salesRepCommissionReview !== "REJECTED")
-    .reduce((sum, o) => sum + Math.max(0, (o.salesRepCommissionAmount ?? 0) - (o.salesRepClawback ?? 0)), 0);
-  const totalCommission = totalPending + totalPaidOut;
+  const totalCommission = commission.earned;
+  const totalPending    = commission.pending;
+  const totalPaidOut    = commission.paid;
+  const pendingSub      = commission.takeBack < 0
+    ? `${fmtMoney(commission.waiting)} waiting, −${fmtMoney(-commission.takeBack)} to take back`
+    : "Approved, awaiting payout";
 
   const kpiCards = [
     {
@@ -103,7 +94,7 @@ export default async function SalesDashboardPage({
     {
       label: "Pending Commission",
       value: fmtMoney(totalPending),
-      sub: "Awaiting payout",
+      sub: pendingSub,
       href: "/sales/wallet",
       color: "#10b981",
       bg: "#ecfdf5",
