@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { BankTypeFields } from "@/components/admin/bank-type-fields";
+import { useWebsiteCheck } from "@/components/shared/use-website-check";
 import { BANK_REQUIRED_NOTE } from "@/lib/bank/labels";
 import { addressLabels } from "@/components/shared/address-fields";
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -136,6 +137,7 @@ export function PhysicianForm({
   }, [state]);
 
   const e = state?.errors ?? {};
+  const web = useWebsiteCheck(e.websiteLink?.[0]);
 
   function toggleSpecialty(s: string) {
     setSpecialties((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
@@ -423,8 +425,8 @@ export function PhysicianForm({
         </div>
         <div>
           <label className={lbl}>Website <span className="font-normal text-gray-400">(Optional)</span></label>
-          <input name="websiteLink" inputMode="url" className={icls(e.websiteLink?.[0])} placeholder="www.yourclinic.com" defaultValue={state?.values?.websiteLink ?? defaults?.websiteLink ?? ""} />
-          <FE msg={e.websiteLink?.[0]} />
+          <input name="websiteLink" inputMode="url" className={icls(web.error)} placeholder="www.yourclinic.com" defaultValue={state?.values?.websiteLink ?? defaults?.websiteLink ?? ""} onBlur={web.onBlur} onChange={web.onChange} />
+          <FE msg={web.error} />
         </div>
       </div>
 
