@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pronuvia Commissions
  * Description: Approve, reject or modify the doctor / sales rep commission of a Pronuvia order, on the WooCommerce order page.
- * Version:     1.6.2
+ * Version:     1.6.3
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
@@ -41,6 +41,7 @@ const PRONUVIA_COMM_REVIEW_KEY = 'pronuvia_commission_review';
 const PRONUVIA_COMM_PAID_KEY   = 'pronuvia_commission_paid';
 const PRONUVIA_COMM_OUT_KEY    = 'pronuvia_commission_paid_out';
 const PRONUVIA_COMM_CUTS_KEY   = 'pronuvia_commission_cuts';
+const PRONUVIA_COMM_REJ_KEY    = 'pronuvia_commission_payout_rejected';
 const PRONUVIA_COMM_NONCE      = 'pronuvia_commission_review';
 
 function pronuvia_comm_roles() {
@@ -74,6 +75,13 @@ function pronuvia_comm_cut( $order, $role ) {
 	$raw = $order->get_meta( PRONUVIA_COMM_CUTS_KEY );
 	$val = is_array( $raw ) ? $raw : json_decode( (string) $raw, true );
 	return is_array( $val ) && isset( $val[ $role ] ) ? round( max( 0, (float) $val[ $role ] ), 2 ) : 0.0;
+}
+
+/** Roles whose commission was in a payout that Pronuvia rejected (not paid). */
+function pronuvia_comm_payout_rejected( $order ) {
+	$raw = $order->get_meta( PRONUVIA_COMM_REJ_KEY );
+	$val = is_array( $raw ) ? $raw : json_decode( (string) $raw, true );
+	return is_array( $val ) ? array_values( array_filter( $val, 'is_string' ) ) : array();
 }
 
 /** Roles whose payout Pronuvia has approved. */
@@ -131,6 +139,8 @@ function pronuvia_comm_box( $post_or_order ) {
 	$in_payout = pronuvia_comm_in_payout( $order );
 	$any_out   = false;
 	$any_open  = false;
+	$any_rej   = false;
+	$rejected  = pronuvia_comm_payout_rejected( $order );
 	$date   = $order->get_date_created() ? $order->get_date_created()->date_i18n( 'Y-m-d H:i:s' ) : '';
 
 	if ( ! $review ) {
@@ -158,7 +168,11 @@ function pronuvia_comm_box( $post_or_order ) {
 			$locked   = pronuvia_comm_locked( $order, $role );
 			$any_out  = $any_out || 'Paid out' === $locked;
 			$any_open = $any_open || ! $locked;
-			$shown    = 'Paid out' === $locked ? 'paid out' : ( $in_payout && 'pending' !== $status ? $status . ' (in payout)' : $status );
+			$pay_rej  = ! $locked && in_array( $role, $rejected, true );
+			$any_rej  = $any_rej || $pay_rej;
+			$shown    = 'Paid out' === $locked ? 'paid out'
+				: ( $pay_rej ? $status . ' (payout rejected – not paid)'
+				: ( $in_payout && 'pending' !== $status ? $status . ' (in payout)' : $status ) );
 			?>
 			<tr data-role="<?php echo esc_attr( $role ); ?>">
 				<td><?php echo esc_html( $name ? $name : $info['label'] ); ?><br><small><?php echo esc_html( $info['label'] ); ?></small></td>
@@ -222,6 +236,9 @@ function pronuvia_comm_box( $post_or_order ) {
 				? 'This commission is in Commission Payout in Pronuvia. It can still be changed until the payout is approved there; the payout follows each change. Modify changes only the amount, not the status.'
 				: 'An approved commission moves to Commission Payout in Pronuvia once every commission on this order is reviewed. It can be changed until the payout is approved there. Modify changes only the amount, not the status.'; ?>
 		</p>
+	<?php endif; ?>
+	<?php if ( $any_rej ) : ?>
+		<p class="description">Payout rejected: this commission was not paid. To pay it again, use Restore on Rejected Payout Requests in Pronuvia, or reject it here and approve it again.</p>
 	<?php endif; ?>
 	<?php if ( $any_out ) : ?>
 		<p class="description">Paid out commission can no longer be changed. Refunding the order (fully or in part) takes back its share of the commission by itself: Pronuvia takes it off the next payout. Use Refund commission only to take back commission without refunding the order; don't use it for a refund already made on the order, or the commission is taken back twice.</p>

@@ -13,7 +13,8 @@ import { creditReviewedOrder } from "@/lib/withdrawals/credit-order";
 import { applyCommissionRefunds } from "@/lib/withdrawals/commission-refund";
 import { applyStatusLocally } from "@/lib/orders/order-woo";
 import { reconcileOrderCommission, rebuildPayoutRequests, groupPayoutLines } from "@/lib/commission/lines";
-import { approvePayout, rejectPayout } from "@/lib/commission/payout";
+import { approvePayout, rejectPayout, restorePayout } from "@/lib/commission/payout";
+import { orderCommissions } from "@/lib/commission/order-commission";
 import { addCommissionAdjustment, removeCommissionAdjustment } from "@/lib/commission/adjustments";
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -28,11 +29,12 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
 // ── fixtures ──
 const bank = { bankName: "Test Bank", bankAccountNumber: "123456789", bankAccountName: "Test", routingNumber: "021000021", bankAccountType: "CHECKING" as const, bankOwnershipType: "PERSONAL" as const };
 // leftovers of an interrupted run
-await prisma.partneringPhysician.deleteMany({ where: { email: { in: [`spec-doc${TAG}`, `spec-doc2${TAG}`] } } });
+await prisma.partneringPhysician.deleteMany({ where: { email: { in: [`spec-doc${TAG}`, `spec-doc2${TAG}`, `spec-doc3${TAG}`] } } });
 await prisma.salesRepresentative.deleteMany({ where: { email: `spec-rep${TAG}` } });
 const rep = await prisma.salesRepresentative.create({ data: { firstName: "Spec", lastName: "Rep", name: "Spec Rep", email: `spec-rep${TAG}`, password: "x", commission: 10, ...bank } });
 const doc = await prisma.partneringPhysician.create({ data: { firstName: "Spec", lastName: "Doctor", email: `spec-doc${TAG}`, password: "x", isApproved: "APPROVED", addedByRole: "ADMIN", commission: 25, uplineCommission: 10, salesRepId: rep.id, ...bank } });
 const doc2 = await prisma.partneringPhysician.create({ data: { firstName: "Spec", lastName: "Doctor Two", email: `spec-doc2${TAG}`, password: "x", isApproved: "APPROVED", addedByRole: "ADMIN", commission: 25, uplineCommission: 10, salesRepId: rep.id, ...bank } });
+const doc3 = await prisma.partneringPhysician.create({ data: { firstName: "Spec", lastName: "Doctor Three", email: `spec-doc3${TAG}`, password: "x", isApproved: "APPROVED", addedByRole: "ADMIN", commission: 25, uplineCommission: 10, salesRepId: rep.id, ...bank } });
 let seq = 0;
 async function newOrder(date: string, subtotal = 400, physicianId = doc.id) {
   return prisma.order.create({
@@ -219,16 +221,51 @@ try {
     show(groupPayoutLines([L("DEDUCTION", -10, "2026-11"), L("DEDUCTION", -5, "2026-12")])) === "2026-11..2026-12:-15");
   check("15 no deductions: one per month",
     show(groupPayoutLines([L("ORDER", 10, "2026-11"), L("ORDER", 20, "2026-12")])) === "2026-11..2026-11:10 2026-12..2026-12:20");
+
+  // 16. Rejected payout can be paid again: $125 order commission + −$10 adjustment = $115
+  const o6 = await newOrder("2026-11-15T15:00:00Z", 500, doc3.id);
+  await applyCommissionReview(o6.id, review(["approved", 125], ["approved", 50]));
+  await creditReviewedOrder(o6.id);
+  await addCommissionAdjustment({ userId: doc3.id, userRole: "PHYSICIAN", orderId: o6.id, amount: -10, reason: "spec minus" });
+  await rebuildPayoutRequests(doc3.id, "PHYSICIAN");
+  let d3 = await pendingReqs(doc3.id);
+  check("16 one payout $115", d3.length === 1 && near(d3[0].amount, 115), d3);
+  await rejectPayout(d3[0].id, { adminNote: "spec reject 16" });
+  const rej16 = await prisma.withdrawRequest.findUniqueOrThrow({ where: { id: d3[0].id } });
+  check("16 reject: request shows the $125 not paid", rej16.status === "REJECTED" && near(rej16.amount, 125), rej16);
+  check("16 reject: the −$10 adjustment is not forgiven (still pending)", near(sum(await lines(doc3.id, "PENDING")), -10), await lines(doc3.id));
+  const o6row = await prisma.order.findUniqueOrThrow({ where: { id: o6.id } });
+  const label16 = (await orderCommissions(doc3.id, "PHYSICIAN", [{ id: o6.id, status: o6row.status, review: o6row.physicianCommissionReview, amount: o6row.physicianCommissionAmount, clawback: o6row.physicianClawback }])).get(o6.id);
+  check("16 Summary says payout rejected", label16?.label === "Payout rejected · not paid", label16);
+  await reconcileOrderCommission(o6.id);
+  check("16 a refresh does not bring it back", near(sum(await lines(doc3.id, "PENDING")), -10));
+
+  const back = await restorePayout(rej16.id);
+  check("16 restore: $125 back", near(back?.amount ?? 0, 125), back);
+  d3 = await pendingReqs(doc3.id);
+  check("16 restore: one payout $115 again", d3.length === 1 && near(d3[0].amount, 115), d3);
+  check("16 restore: marked restored, a second restore does nothing",
+    !!(await prisma.withdrawRequest.findUniqueOrThrow({ where: { id: rej16.id } })).restoredAt && (await restorePayout(rej16.id)) === null);
+
+  await rejectPayout(d3[0].id, { adminNote: "spec reject 16b" });
+  check("16 rejected again → −$10 left", near(sum(await lines(doc3.id, "PENDING")), -10));
+  await applyCommissionReview(o6.id, review(["rejected", 125], ["approved", 50]));
+  check("16 Woo reject → still −$10", near(sum(await lines(doc3.id, "PENDING")), -10), await lines(doc3.id));
+  await applyCommissionReview(o6.id, review(["approved", 125], ["approved", 50]));
+  d3 = await pendingReqs(doc3.id);
+  check("16 Woo approve again → one payout $115", d3.length === 1 && near(d3[0].amount, 115), { d3, lines: await lines(doc3.id) });
+  await approvePayout(d3[0].id, { expectedAmount: 115 });
+  check("16 approved: $115 paid, nothing doubled", near(sum(await lines(doc3.id, "PAID")), 115) && (await lines(doc3.id, "PENDING")).length === 0, await lines(doc3.id));
 } finally {
   // clean up everything this run made
-  const ids = [doc.id, doc2.id, rep.id];
+  const ids = [doc.id, doc2.id, doc3.id, rep.id];
   const orderIds = (await prisma.order.findMany({ where: { orderNumber: { startsWith: "SPEC-" } }, select: { id: true } })).map((o) => o.id);
   await prisma.commissionLine.deleteMany({ where: { userId: { in: ids } } });
   await prisma.withdrawRequest.deleteMany({ where: { userId: { in: ids } } });
   await prisma.commissionEvent.deleteMany({ where: { orderId: { in: orderIds } } });
   await prisma.commissionRefund.deleteMany({ where: { orderId: { in: orderIds } } });
   await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
-  await prisma.partneringPhysician.deleteMany({ where: { id: { in: [doc.id, doc2.id] } } });
+  await prisma.partneringPhysician.deleteMany({ where: { id: { in: [doc.id, doc2.id, doc3.id] } } });
   await prisma.salesRepresentative.deleteMany({ where: { id: rep.id } });
   await prisma.$disconnect();
 }

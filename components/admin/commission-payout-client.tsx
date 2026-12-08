@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { updateWithdrawRequest, bulkUpdateWithdrawals } from "@/actions/admin/manage-withdrawals";
+import { updateWithdrawRequest, bulkUpdateWithdrawals, restoreWithdrawRequest } from "@/actions/admin/manage-withdrawals";
 import { notifyUserAddBank, notifyAllWithoutBank } from "@/actions/admin/notify-bank";
 import { NeedsReviewSection, type NeedsReviewEntry } from "@/components/admin/needs-review-section";
 import { formatDate, formatMonthYear } from "@/lib/utils/timezone";
@@ -64,6 +64,9 @@ export type RejectedRow = {
   createdAt: string;
   periodKey?: string | null;
   periodFromKey?: string | null;
+  restoredAt?: string | null;
+  /** Still holds unpaid commission that Restore can put back */
+  restorable?: boolean;
   user:      UserInfo;
 };
 
@@ -287,7 +290,7 @@ function ActionModal({
         <p className="text-sm text-gray-500 mb-4">
           {isApprove
             ? `Approve ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})?`
-            : `Reject the ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})? Its commission will not be paid; any deduction in it moves to the next payout.`}
+            : `Reject the ${fmt(row.amount)} commission payout for ${row.user.firstName} ${row.user.lastName} (${period})? Its commission will not be paid now. You can pay it later with Restore on Rejected Payout Requests, or by approving the commission again on the WooCommerce order. Deductions and negative adjustments in it move to the next payout.`}
         </p>
         {breakdown && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 mb-4 text-xs text-red-700 font-medium">
@@ -339,6 +342,50 @@ function ActionModal({
         </div>
       </div>
     </div>
+  );
+}
+
+// ── Restore a rejected payout ─────────────────────────────────────────────────
+
+function RestoreButton({ row }: { row: RejectedRow }) {
+  const router                  = useRouter();
+  const [open, setOpen]         = useState(false);
+  const [busy, startTransition] = useTransition();
+  const handle = () => {
+    startTransition(async () => {
+      const res = await restoreWithdrawRequest(row.id);
+      if (res?.success) { toast.success(res.message ?? "Restored."); setOpen(false); router.refresh(); }
+      else toast.error(res?.message ?? "Something went wrong.");
+    });
+  };
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors">
+        Restore
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+            <h3 className="text-base font-bold text-gray-800 mb-1">Restore Payout</h3>
+            <p className="text-sm text-gray-500 mb-5">
+              Put the {fmt(row.amount)} commission of this rejected payout for {row.user.firstName} {row.user.lastName} back into Commission Payout?
+              It goes into their next payout. Order commission is worked out from each order as it is now (a commission rejected on the WooCommerce order since stays $0).
+            </p>
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setOpen(false)} disabled={busy}
+                className="flex-1 py-2.5 text-sm font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">
+                Cancel
+              </button>
+              <button type="button" onClick={handle} disabled={busy}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-bold text-white rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 transition-colors">
+                {busy ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : "Restore"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1016,8 +1063,8 @@ export function CommissionPayoutClient({ pending: initialPending, rejected: allR
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
             <table className="w-full text-sm table-fixed">
               <colgroup>
-                <col className="w-[22%]" /><col className="w-[10%]" /><col className="w-[14%]" />
-                <col className="w-[12%]" /><col className="w-[14%]" /><col className="w-[28%]" />
+                <col className="w-[20%]" /><col className="w-[10%]" /><col className="w-[13%]" />
+                <col className="w-[11%]" /><col className="w-[12%]" /><col className="w-[20%]" /><col className="w-[14%]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/60">
@@ -1027,6 +1074,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected: allR
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Amount</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Rejected On</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -1044,6 +1092,11 @@ export function CommissionPayoutClient({ pending: initialPending, rejected: allR
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 italic truncate" title={r.adminNote ?? ""}>
                       {r.adminNote ?? <span className="text-gray-300 not-italic">—</span>}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {r.restoredAt
+                        ? <span className="text-emerald-600 font-semibold">Restored {formatDate(r.restoredAt, { year: "2-digit" })}</span>
+                        : r.restorable ? <RestoreButton row={r} /> : <span className="text-gray-300">—</span>}
                     </td>
                   </tr>
                 ))}

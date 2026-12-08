@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { CommissionReview } from "@/generated/prisma/enums";
 import { addWooOrderNote, updateWooOrder } from "@/lib/woo/orders";
-import { reconcileOrderCommission } from "@/lib/commission/lines";
+import { reconcileOrderCommission, reopenPayoutRejectedLines } from "@/lib/commission/lines";
 import { recordCommissionEvent } from "./commission-history";
 
 // Commission review: each order's commission (doctor, sales rep) is approved,
@@ -22,6 +22,7 @@ import { recordCommissionEvent } from "./commission-history";
 export const REVIEW_META_KEY   = "pronuvia_commission_review";
 export const PAID_META_KEY     = "pronuvia_commission_paid";       // "yes" once in payout
 export const PAID_OUT_META_KEY = "pronuvia_commission_paid_out";   // JSON list of paid-out roles
+export const PAYOUT_REJECTED_META_KEY = "pronuvia_commission_payout_rejected"; // JSON list of roles in a rejected payout
 export const CUTS_META_KEY     = "pronuvia_commission_cuts";       // JSON { physician, sales_rep }: cut by order refunds
 export const NAME_META_KEYS  = { physician: "pronuvia_physician_name", sales_rep: "pronuvia_sales_rep_name" } as const;
 
@@ -227,8 +228,14 @@ export async function applyCommissionReview(orderId: string, raw: unknown): Prom
     const delta = order.commissionPaid && userId
       ? Number((commissionNet(next, amount, clawback) - commissionNet(review, current, clawback)).toFixed(2))
       : 0;
+    // A new decision also reopens commission left in a rejected payout
+    const reopened = userId ? await reopenPayoutRejectedLines(orderId, f.role) : 0;
     // In payout: the order's commission line follows the new decision
-    if (delta !== 0 && userId) await reconcileOrderCommission(orderId);
+    if ((delta !== 0 || reopened > 0) && userId) await reconcileOrderCommission(orderId);
+    if (reopened > 0) {
+      const { markPayoutRejectedInWoo } = await import("./commission-paid");
+      await markPayoutRejectedInWoo([orderId]);
+    }
 
     // History: the wallet change goes on the newest action; an older plugin
     // without history gets one row for the change seen here
