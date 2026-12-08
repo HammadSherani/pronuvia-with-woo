@@ -9,7 +9,6 @@ import {
   useRef,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   Elements,
@@ -215,7 +214,6 @@ export function CheckoutClient({
   commission,
 }: Props) {
   const { items, clearCart } = useCart();
-  const router = useRouter();
 
   const [patientEmail,  setPatientEmail]  = useState("");
   const [patientPhone,  setPatientPhone]  = useState("");
@@ -272,13 +270,13 @@ export function CheckoutClient({
   }) : null;
 
 
-  // The order is placed: say so while the invoice opens (the emptied cart would show "Nothing to checkout")
+  // The order is placed: a loader while the invoice opens (the emptied cart would show "Nothing to checkout")
   const [placedOrder, setPlacedOrder] = useState<string | null>(null);
   const handleCardSuccess = (orderNumber: string) => {
     toast.success("Order placed successfully!");
     setPlacedOrder(orderNumber);
     clearCart();
-    router.push(`/sales/invoice/${orderNumber}`);
+    // The loader below opens the invoice (a full page load: it never gets stuck)
   };
 
   useEffect(() => {
@@ -330,7 +328,7 @@ export function CheckoutClient({
     !hasAddr(billing) || !hasAddr(shipTo) || !selectedShipping || !checkout;
 
   // empty cart
-  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/sales/invoice/${placedOrder}`} linkLabel="View invoice" />;
+  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/sales/invoice/${placedOrder}`} />;
 
   if (items.length === 0) {
     return (

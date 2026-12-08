@@ -9,7 +9,6 @@ import {
   useRef,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   Elements,
@@ -186,7 +185,6 @@ type Props = {
 
 export function PhysicianCheckoutClient({ physicianEmail, initialAddress }: Props) {
   const { items, clearCart } = useCart();
-  const router = useRouter();
 
   const migrated = migrateAddressData({ ...EMPTY_ADDRESS, ...initialAddress });
   const [email,         setEmail]         = useState("");
@@ -236,13 +234,13 @@ export function PhysicianCheckoutClient({ physicianEmail, initialAddress }: Prop
     expectedTotal:   totals.total,
   }) : null;
 
-  // The order is placed: say so while the invoice opens (the emptied cart would show "Nothing to checkout")
+  // The order is placed: a loader while the invoice opens (the emptied cart would show "Nothing to checkout")
   const [placedOrder, setPlacedOrder] = useState<string | null>(null);
   const handleCardSuccess = (orderNumber: string) => {
     toast.success("Order placed successfully!");
     setPlacedOrder(orderNumber);
     clearCart();
-    router.push(`/physician/invoice/${orderNumber}`);
+    // The loader below opens the invoice (a full page load: it never gets stuck)
   };
 
   // Handle return from PayPal redirect
@@ -279,7 +277,7 @@ export function PhysicianCheckoutClient({ physicianEmail, initialAddress }: Prop
     stripeRef.current?.submit();
   };
 
-  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/physician/invoice/${placedOrder}`} linkLabel="View invoice" />;
+  if (placedOrder) return <OrderPlacedNotice orderNumber={placedOrder} href={`/physician/invoice/${placedOrder}`} />;
 
   if (items.length === 0) {
     return (
