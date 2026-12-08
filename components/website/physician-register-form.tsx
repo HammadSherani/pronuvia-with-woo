@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
+import { useWebsiteCheck } from "@/components/shared/use-website-check";
 import { Country, State } from "country-state-city";
 import toast from "react-hot-toast";
 import { registerPhysician, type RegisterPhysicianState } from "@/actions/website/register-physician";
@@ -53,6 +54,7 @@ export function PhysicianRegisterForm() {
   );
 
   const e = state?.errors ?? {};
+  const web = useWebsiteCheck(e.websiteLink?.[0]);
   const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const serverEmailError = e.email?.[0];
   const emailError = serverEmailError && serverEmailError !== "Valid email is required"
@@ -234,8 +236,8 @@ export function PhysicianRegisterForm() {
         <Field label="Doctor's License Number" error={e.license?.[0]}>
           <input required name="license" placeholder="LIC-000000" defaultValue={state?.values?.license} className={e.license ? inpErr : inp} />
         </Field>
-        <Field label="Website" req={false} error={e.websiteLink?.[0]}>
-          <input name="websiteLink" placeholder="www.yourclinic.com" defaultValue={state?.values?.websiteLink} className={e.websiteLink ? inpErr : inp} />
+        <Field label="Website" req={false} error={web.error}>
+          <input name="websiteLink" placeholder="www.yourclinic.com" defaultValue={state?.values?.websiteLink} onBlur={web.onBlur} onChange={web.onChange} className={web.error ? inpErr : inp} />
         </Field>
       </div>
 

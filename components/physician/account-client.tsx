@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { bankAccountTypeLabel, bankOwnershipLabel } from "@/lib/bank/labels";
+import { useWebsiteCheck } from "@/components/shared/use-website-check";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -212,6 +213,7 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
   }, [state, onCancel, router]);
 
   const e = state?.errors ?? {};
+  const web = useWebsiteCheck(e.websiteLink?.[0]);
 
   function toggle(s: string) {
     setSpecialties((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
@@ -316,8 +318,8 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
           </Field>
         </div>
 
-        <Field label="Website (Optional)" error={e.websiteLink?.[0]}>
-          <input name="websiteLink" inputMode="url" placeholder="www.yourclinic.com" defaultValue={p.websiteLink ?? ""} className={e.websiteLink ? inpErr : inp} />
+        <Field label="Website (Optional)" error={web.error}>
+          <input name="websiteLink" inputMode="url" placeholder="www.yourclinic.com" defaultValue={p.websiteLink ?? ""} onBlur={web.onBlur} onChange={web.onChange} className={web.error ? inpErr : inp} />
         </Field>
 
         {/* Specialties */}
