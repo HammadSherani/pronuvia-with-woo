@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pronuvia Mail
  * Description: Sends the Pronuvia portal's emails (orders, refunds, payouts with their PDF statement, accounts, team alerts) through this WordPress site with wp_mail(), so they go out the same way as the site's own emails: through WP Mail SMTP, from the address set there (info@pronuvia.com). Only the portal's server can use it: it must send the secret key PRONUVIA_MAIL_KEY set in wp-config.php.
- * Version:     1.0.0
+ * Version:     1.1.0
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
@@ -15,6 +15,9 @@
  * Attachments are written to a temporary folder for wp_mail() and removed
  * right after. Without the constant in wp-config.php the route refuses
  * everything.
+ *
+ * It also stops WooCommerce's "Processing order" email for Pronuvia orders:
+ * the portal sends its own order confirmation (see the filter at the end).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -153,4 +156,22 @@ add_action(
 			)
 		);
 	}
+);
+
+/**
+ * One order email, not two: the portal already sends the patient "Thank you
+ * for your order" (with a copy to the doctor), so WooCommerce's own
+ * "Processing order" email is not sent for Pronuvia orders (those carrying
+ * pronuvia_order_id). Other orders keep it, as set in WooCommerce > Settings > Emails.
+ */
+add_filter(
+	'woocommerce_email_enabled_customer_processing_order',
+	function ( $enabled, $order ) {
+		if ( $order instanceof WC_Order && '' !== (string) $order->get_meta( 'pronuvia_order_id' ) ) {
+			return false;
+		}
+		return $enabled;
+	},
+	10,
+	2
 );
