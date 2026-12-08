@@ -10,8 +10,8 @@ import { takeCardQuote } from "@/lib/checkout/card-payment";
 import { requireSalesRep } from "@/lib/auth/dal";
 import { estimatedDeliveryDate } from "@/lib/utils/shipping";
 import { generateOrderNumber } from "@/lib/orders/order-number";
-import { sendMail, sendMailQuietly } from "@/lib/email/mailer";
-import { orderConfirmationEmail, orderPageLink, newOrderNotificationEmail } from "@/lib/email/templates";
+import { sendMailQuietly } from "@/lib/email/mailer";
+import { orderConfirmationEmail, orderPageLink } from "@/lib/email/templates";
 
 export type ConfirmCardOrderPayload = {
   paymentIntentId: string;
@@ -168,29 +168,8 @@ export async function confirmCardOrder(
     }
   }
 
-  // Internal notification to Pronuvia
-  try {
-    const orderedBy = [rep?.firstName, rep?.lastName].filter(Boolean).join(" ") || "Medical Rep";
-    const { subject, html } = newOrderNotificationEmail({
-      orderNumber,
-      orderedBy,
-      orderDate:       new Date(),
-      items:           items.map((i) => ({ title: i.title, variantSize: i.variantSize, quantity: i.quantity, unitPrice: i.unitPrice, lineTotal: i.lineTotal })),
-      subtotal,
-      shippingCost:    shippingRate,
-      couponCode:      couponCode     || null,
-      discountAmount:  discountAmount || 0,
-      paymentMethod:   "CARD",
-      total,
-      billingAddress:  billingAddress  || null,
-      shippingAddress: shippingAddress || null,
-      contactEmail:    customerEmail   || null,
-      contactPhone:    customerPhone   || null,
-    });
-    await sendMail({ to: "sales1.pronuvia@gmail.com", subject, html });
-  } catch (err) {
-    console.error("[sales-rep order] internal notification email failed:", err);
-  }
+  // The staff "New order" notice is WooCommerce's own email (to sales2, as on
+  // login2): it goes for every order, admin orders too, once the order is in WooCommerce
 
   revalidatePath("/sales/orders");
   return { success: true, orderNumber };
