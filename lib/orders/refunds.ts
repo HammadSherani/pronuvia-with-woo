@@ -300,7 +300,9 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
     if (how === "card") await refundCard(done.id, { first: true });
     else if (how === "no-card") await alert(order.orderNumber, `Order ${order.orderNumber}: card refund asked, but no card payment found`,
       `A $${amount.toFixed(2)} refund was made "via Stripe" on order ${order.orderNumber} in WP admin, but this site has no Stripe payment for the order, so no money was sent back automatically: return it to the customer by hand.`);
-    // "manual": only a record of money already returned outside the system
+    // "manual": only a record of money already returned outside the system;
+    // the note makes clear later which refunds went to the card
+    else if (how === "manual") await wooNote(order.wooOrderId, `Refund of $${amount.toFixed(2)} recorded manually${order.stripePaymentIntentId ? " — card not refunded" : ""}.`);
   }
 }
 

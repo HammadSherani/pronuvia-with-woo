@@ -99,7 +99,7 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
   const details = await prisma.order.findMany({
     where:  { orderNumber: { in: statement.map((o) => o.orderNumber) } },
     select: {
-      id: true, orderNumber: true, status: true, total: true, items: true,
+      id: true, orderNumber: true, status: true, total: true, returnedTotal: true, items: true,
       salesRepCommissionAmount: true, physicianCommissionAmount: true,
     },
   });
@@ -116,7 +116,8 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
   const adjustments = statement.filter((st) => !byNumber.has(st.orderNumber));
 
   const totalCommission = statement.reduce((s, o) => s + o.amount, 0);
-  const totalRevenue = orders.reduce((s, o) => s + o.total, 0);
+  // After refunds, as on the Doctor / Rep Summary: refunded or cancelled orders count nothing
+  const totalRevenue = orders.reduce((s, o) => s + (o.status === "REFUNDED" || o.status === "CANCELLED" ? 0 : Math.max(0, o.total - (o.returnedTotal ?? 0))), 0);
 
   return (
     <div className="max-w-6xl">
