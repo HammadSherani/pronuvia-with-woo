@@ -20,7 +20,7 @@ export async function CommissionByPhysician({ salesRepId, sp }: {
   const max             = Math.max(...rows.map((r) => r.commission), 0);
 
   const kpis = [
-    { label: "Commission in period", value: money(totalCommission), color: "#8b5cf6" },
+    { label: "Commission in period", value: money(totalCommission), color: "#8b5cf6", sub: "Approved, as Commission Earned" },
     { label: "Orders",               value: String(totalOrders),     color: "#3DBFA4" },
     { label: "Order amount",         value: money(totalAmount),      color: "#5BB8D4" },
     { label: "Top physician",        value: top ? top.name : "—",    color: "#d97706", sub: top ? money(top.commission) : "No commission yet" },

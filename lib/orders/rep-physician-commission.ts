@@ -3,16 +3,18 @@ import { prisma } from "@/lib/db/prisma";
 
 // The rep dashboard's "Commission by physician": for each of the rep's
 // physicians (and the rep's own orders), the orders in the period, their
-// amount and the rep's commission on them, most commission first. Counted
-// like the dashboard's Commission Earned: cancelled / fully refunded orders and
-// rejected commission count nothing, and a partial refund takes its share off.
+// amount and the rep's commission on them, most commission first. The
+// commission is counted exactly like the dashboard's Commission Earned: from
+// the rep's commission lines (approved: in a payout or paid, refunds taken
+// off), so commission still awaiting approval or rejected counts nothing and
+// "All" matches Commission Earned.
 
 export type PhysicianCommissionRow = {
   physicianId: string | null;        // null = the rep's own orders
   name:        string;
   orders:      number;
   amount:      number;               // order totals after refunds
-  commission:  number;               // the rep's commission after refunds
+  commission:  number;               // the rep's approved commission after refunds
 };
 
 export async function getRepCommissionByPhysician(
@@ -31,12 +33,21 @@ export async function getRepCommissionByPhysician(
         ...(createdAt && { createdAt }),
       },
       select: {
-        physicianId: true, total: true, returnedTotal: true,
-        salesRepCommissionAmount: true, salesRepClawback: true, salesRepCommissionReview: true,
+        id: true, physicianId: true, total: true, returnedTotal: true,
         physician: { select: { firstName: true, lastName: true } },
       },
     }),
   ]);
+
+  // The rep's commission per order: its lines in a payout or paid (as Commission Earned)
+  const lines = orders.length
+    ? await prisma.commissionLine.findMany({
+        where:  { userId: salesRepId, userRole: "SALES_REP", status: { in: ["PENDING", "PAID"] }, orderId: { in: orders.map((o) => o.id) } },
+        select: { orderId: true, amount: true },
+      })
+    : [];
+  const commissionOf = new Map<string, number>();
+  for (const l of lines) commissionOf.set(l.orderId!, (commissionOf.get(l.orderId!) ?? 0) + l.amount);
 
   const rows = new Map<string, PhysicianCommissionRow>();
   for (const p of physicians) {
@@ -56,9 +67,7 @@ export async function getRepCommissionByPhysician(
     }
     row.orders += 1;
     row.amount += Math.max(0, o.total - (o.returnedTotal ?? 0));
-    if (o.salesRepCommissionReview !== "REJECTED") {
-      row.commission += Math.max(0, (o.salesRepCommissionAmount ?? 0) - (o.salesRepClawback ?? 0));
-    }
+    row.commission += commissionOf.get(o.id) ?? 0;
   }
 
   const round = (n: number) => Math.round(n * 100) / 100;
