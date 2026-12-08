@@ -475,6 +475,8 @@ model WithdrawRequest {
   periodKey                String?
   /// First month of a payout that spans months (a deduction larger than its oldest month); null for one month
   periodFromKey            String?
+  // A REJECTED payout whose commission was put back (Restore on Rejected Payout Requests)
+  restoredAt               DateTime?
   snapshotAt               DateTime?
   notificationStatus       PayoutNotificationStatus @default(PENDING)
   notificationAttempts     Int                      @default(0)

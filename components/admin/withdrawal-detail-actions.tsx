@@ -82,7 +82,7 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
             <p className="text-sm text-gray-500 mb-4">
               {modal === "APPROVED"
                 ? `Approve ${fmt(amount)} commission payout for ${userName} (${period})?`
-                : `Reject the ${fmt(amount)} commission request for ${userName}? Its commission will not be paid; any deduction in it moves to the next payout.`}
+                : `Reject the ${fmt(amount)} commission request for ${userName}? Its commission will not be paid now. You can pay it later with Restore on Rejected Payout Requests, or by approving the commission again on the WooCommerce order. Deductions and negative adjustments in it move to the next payout.`}
             </p>
             {breakdown && (
               <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 mb-4 text-xs text-red-700 font-medium">

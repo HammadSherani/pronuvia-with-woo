@@ -5,7 +5,7 @@ import { prisma }                                  from "@/lib/db/prisma";
 import { requireAdmin }                            from "@/lib/auth/dal";
 import { sendPayoutApprovalEmail, type ApprovedPayoutRequest } from "@/lib/withdrawals/notifications";
 import { markCommissionPaidOutInWoo }            from "@/lib/orders/commission-paid";
-import { approvePayout, rejectPayout, type DecidedPayout } from "@/lib/commission/payout";
+import { approvePayout, rejectPayout, restorePayout, type DecidedPayout } from "@/lib/commission/payout";
 import { payoutsLocked, payoutsLockedFor, payoutTestAccounts, PAYOUTS_LOCKED_MESSAGE } from "@/lib/withdrawals/lock";
 
 export type WithdrawalActionState = {
@@ -145,5 +145,31 @@ export async function bulkUpdateWithdrawals(
     message:   failed > 0
       ? `${processed} ${verb}, ${failed} skipped (already processed, changed, or missing bank details).${notificationMessage}`
       : `${processed} request${processed !== 1 ? "s" : ""} ${verb} successfully.${notificationMessage}`,
+  };
+}
+
+/**
+ * Restore on Rejected Payout Requests: the rejected payout's commission is
+ * payable again and goes into the user's next payout (Commission Payout).
+ */
+export async function restoreWithdrawRequest(requestId: string): Promise<WithdrawalActionState> {
+  await requireAdmin();
+  let restored: Awaited<ReturnType<typeof restorePayout>>;
+  try {
+    restored = await restorePayout(requestId);
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : "Failed to restore the payout." };
+  }
+  if (!restored) return { success: false, message: "This payout is not a rejected one, or it was already restored." };
+
+  revalidatePath("/admin/withdrawals");
+  revalidatePath("/admin/payout-requests");
+  revalidatePath("/sales/wallet");
+  revalidatePath("/physician/wallet");
+  return {
+    success: true,
+    message: restored.amount > 0
+      ? `Restored: $${restored.amount.toFixed(2)} is back in Commission Payout.`
+      : "Restored, but no commission came back (the order commission is rejected, refunded or cancelled now).",
   };
 }

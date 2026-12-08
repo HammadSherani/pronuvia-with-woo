@@ -42,7 +42,7 @@ export default async function CommissionPayoutPage() {
     prisma.withdrawRequest.findMany({
       where:   { status: "REJECTED" },
       orderBy: { createdAt: "desc" },
-      select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, periodKey: true, periodFromKey: true },
+      select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, periodKey: true, periodFromKey: true, restoredAt: true },
     }),
     // Sales rep commissions awaiting the admin's review (WP order page), any month
     prisma.order.findMany({
@@ -210,12 +210,20 @@ export default async function CommissionPayoutPage() {
     }];
   });
 
+  // Rejected payouts that still hold commission (not paid): Restore puts it back
+  const restorable = new Set(rejectedWithdrawals.length
+    ? (await prisma.commissionLine.groupBy({
+        by:    ["payoutId"],
+        where: { payoutId: { in: rejectedWithdrawals.map((r) => r.id) }, status: "CANCELLED", amount: { gt: 0 } },
+      })).map((g) => g.payoutId)
+    : []);
   const rejected = rejectedWithdrawals.flatMap((r) => {
     const user = r.userRole === "PHYSICIAN" ? docMap.get(r.userId) : repMap.get(r.userId);
     if (!user) return [];
     return [{
       id: r.id, userId: r.userId, userRole: r.userRole as "PHYSICIAN" | "SALES_REP",
       amount: r.amount, note: r.note, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), periodKey: r.periodKey, periodFromKey: r.periodFromKey,
+      restoredAt: r.restoredAt?.toISOString() ?? null, restorable: !r.restoredAt && restorable.has(r.id),
       user: user as UserInfo,
     }];
   });

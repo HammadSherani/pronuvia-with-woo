@@ -236,6 +236,29 @@ export async function refreshAllPayoutRequests(): Promise<{ users: number }> {
   return { users: all.size };
 }
 
+/**
+ * An order's commission that was in a REJECTED payout (its lines CANCELLED)
+ * becomes payable again: those lines go, so the order's commission is worked
+ * out afresh from its current review (reconcileOrderCommission) and lands in
+ * the next payout. Used when the admin decides on the commission again on the
+ * WooCommerce order, and by Restore. Returns how many lines were reopened.
+ */
+export async function reopenPayoutRejectedLines(orderId: string, role?: PayoutRole): Promise<number> {
+  const lines = await prisma.commissionLine.findMany({
+    where:  { orderId, status: "CANCELLED", kind: "ORDER", ...(role && { userRole: role }) },
+    select: { id: true, payoutId: true },
+  });
+  if (!lines.length) return 0;
+  const rejected = new Set((await prisma.withdrawRequest.findMany({
+    where:  { id: { in: lines.map((l) => l.payoutId).filter((x): x is string => !!x) }, status: "REJECTED" },
+    select: { id: true },
+  })).map((r) => r.id));
+  const ids = lines.filter((l) => l.payoutId && rejected.has(l.payoutId)).map((l) => l.id);
+  if (!ids.length) return 0;
+  const { count } = await prisma.commissionLine.deleteMany({ where: { id: { in: ids }, status: "CANCELLED" } });
+  return count;
+}
+
 /** Gives a line that leaves PENDING a key of its own, so the order can get a new open line. */
 export const settledKey = (status: "paid" | "cancelled", lineId: string) => `${status}:${lineId}:${randomUUID().slice(0, 8)}`;
 

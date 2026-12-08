@@ -33,7 +33,7 @@ export async function orderCommissions(userId: string, role: PayoutRole, orders:
   for (const o of orders) {
     const ls = byOrder.get(o.id) ?? [];
     const sum = (s: string) => r2(ls.filter((l) => l.status === s).reduce((t, l) => t + l.amount, 0));
-    const paid = sum("PAID"), pending = sum("PENDING"), review = sum("NEEDS_REVIEW");
+    const paid = sum("PAID"), pending = sum("PENDING"), review = sum("NEEDS_REVIEW"), cancelled = sum("CANCELLED");
     const gone = o.status === "REFUNDED" || o.status === "CANCELLED";
     const net = gone || o.review === "REJECTED" ? 0 : commissionNet(o.review as never, o.amount, o.clawback);
     const month = ls.find((l) => l.status === "PENDING")?.periodKey;
@@ -49,6 +49,8 @@ export async function orderCommissions(userId: string, role: PayoutRole, orders:
     else if (pending > 0 && paid > 0) c = { amount: net, label: `Part paid · rest in ${periodLabel(month)}`, tone: "pending" };
     else if (pending > 0)             c = { amount: net, label: `To be paid · ${periodLabel(month)}`, tone: "pending" };
     else if (paid > 0)                c = { amount: net, label: "Paid", tone: "paid" };
+    // Its payout was rejected: not paid (Restore, or a new decision on the order, reopens it)
+    else if (cancelled > 0)           c = { amount: net, label: "Payout rejected · not paid", tone: "rejected" };
     else                              c = { amount: net, label: "Approved", tone: "pending" };
     out.set(o.id, c);
   }
