@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { EmailLogStatus } from "@/generated/prisma/enums";
 import { randomUUID } from "node:crypto";
 import { sendViaWordPress, wordpressMailActive } from "./wordpress";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 // Parse "Name <email@x.com>" or plain "email@x.com" into { name?, email }
 function parseFromAddress(raw: string): { email: string; name?: string } {
@@ -113,7 +114,7 @@ export async function sendMail(opts: {
   }
 
   const rawFrom = opts.from || DEFAULT_EMAIL_FROM;
-  const replyTo = process.env.MAIL_REPLY_TO || "contact@pronuvia.com";
+  const replyTo = CONTACT_EMAIL;
 
   // Normalise CC: remove blanks and duplicates of `to`
   const ccList = (Array.isArray(opts.cc) ? opts.cc : opts.cc ? [opts.cc] : [])

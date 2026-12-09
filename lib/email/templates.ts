@@ -1,4 +1,5 @@
 import { formatDateLong } from "@/lib/utils/timezone";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 const getAppUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -373,7 +374,7 @@ export function physicianApprovalEmail(opts: {
 
     <p style="margin:0 0 6px;font-size:14px;color:${C.textSoft};line-height:1.7;">
       If you have any questions, please contact us at <strong>800-568-2982</strong> or
-      <a href="mailto:contact@pronuvia.com" style="color:${C.teal};">contact@pronuvia.com</a>.
+      <a href="mailto:${CONTACT_EMAIL}" style="color:${C.teal};">${CONTACT_EMAIL}</a>.
     </p>
     <p style="margin:0 0 24px;font-size:14px;color:${C.textSoft};line-height:1.7;">Thank you.<br/><br/>Sincerely,<br/><strong style="color:${C.text};">Jason Park</strong><br/>Pronuvia Physician Support</p>
 
@@ -798,7 +799,7 @@ export function orderConfirmationEmail(d: OrderEmailData) {
         Our support team is here for any questions about this order.<br/>
         <strong style="color:${C.text};">Phone:</strong> 800-568-2982 &nbsp;·&nbsp;
         <strong style="color:${C.text};">Email:</strong>
-        <a href="mailto:contact@pronuvia.com" style="color:${C.teal};">contact@pronuvia.com</a>
+        <a href="mailto:${CONTACT_EMAIL}" style="color:${C.teal};">${CONTACT_EMAIL}</a>
       </p>
 
       <div style="border-top:1px solid ${C.border};margin-top:8px;padding-top:20px;text-align:center;">
@@ -806,7 +807,7 @@ export function orderConfirmationEmail(d: OrderEmailData) {
         <p style="margin:0 0 12px;font-size:12px;color:${C.muted};">Thank you for choosing Pronuvia AIC Therapy.</p>
         <p style="margin:0;font-size:11px;color:${C.dimmed};">
           This is an automated message regarding order #${d.orderNumber}. Please do not reply directly to this email —
-          contact us at <a href="mailto:contact@pronuvia.com" style="color:${C.dimmed};">contact@pronuvia.com</a> instead.
+          contact us at <a href="mailto:${CONTACT_EMAIL}" style="color:${C.dimmed};">${CONTACT_EMAIL}</a> instead.
         </p>
       </div>
     `),
@@ -1407,7 +1408,7 @@ export function shipmentTrackingEmail(opts: {
 
     <p style="margin:0;font-size:13px;color:${C.muted};line-height:1.6;">
       If you have any questions about your shipment, please contact us at
-      <a href="mailto:contact@pronuvia.com" style="color:${C.teal};">contact@pronuvia.com</a>.
+      <a href="mailto:${CONTACT_EMAIL}" style="color:${C.teal};">${CONTACT_EMAIL}</a>.
     </p>
   `);
 
