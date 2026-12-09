@@ -102,7 +102,8 @@ export default async function PhysicianViewPage({ params }: Props) {
         <InfoRow label="Last Name" value={p.lastName} />
         <InfoRow label="Email" value={p.email} />
         <InfoRow label="Login ID / Username" value={p.loginId || "Not set"} />
-        <InfoRow label="Phone" value={p.phone} />
+        <InfoRow label="Phone Number" value={p.phone} />
+        <InfoRow label="Mobile Phone Number" value={p.mobilePhone} />
         <InfoRow label="Office Contact" value={p.officeContactNumber} />
         <InfoRow label="Fax" value={p.fax} />
       </Card>

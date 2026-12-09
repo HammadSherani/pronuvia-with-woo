@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { BankTypeFields } from "@/components/admin/bank-type-fields";
-import { useWebsiteCheck } from "@/components/shared/use-website-check";
+import { useWebsiteCheck, useMobilePhoneCheck } from "@/components/shared/use-website-check";
 import { BANK_REQUIRED_NOTE } from "@/lib/bank/labels";
 import { addressLabels } from "@/components/shared/address-fields";
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -23,7 +23,7 @@ interface PhysicianFormProps {
   showDualCreate?: boolean;
   salesReps?: SalesRepOption[];
   defaults?: {
-    firstName?: string; lastName?: string; email?: string; loginId?: string; phone?: string;
+    firstName?: string; lastName?: string; email?: string; loginId?: string; phone?: string; mobilePhone?: string;
     officeContactNumber?: string; fax?: string;
     aictherapy?: string; license?: string; websiteLink?: string;
     addressOne?: string; addressTwo?: string; city?: string; state?: string; zipCode?: string; country?: string;
@@ -138,6 +138,7 @@ export function PhysicianForm({
 
   const e = state?.errors ?? {};
   const web = useWebsiteCheck(e.websiteLink?.[0]);
+  const mob = useMobilePhoneCheck(e.mobilePhone?.[0]);
 
   function toggleSpecialty(s: string) {
     setSpecialties((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
@@ -241,17 +242,22 @@ export function PhysicianForm({
         )}
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
-            <label className={lbl}>Phone<Req /></label>
+            <label className={lbl}>Phone Number<Req /></label>
             <input name="phone" className={icls(e.phone?.[0])} placeholder="+1 555 000 0000" defaultValue={state?.values?.phone ?? defaults?.phone} />
             <FE msg={e.phone?.[0]} />
           </div>
+          <div>
+            <label className={lbl}>Mobile Phone Number <span className="font-normal text-gray-400">(Optional)</span></label>
+            <input name="mobilePhone" type="tel" inputMode="tel" className={icls(mob.error)} placeholder="+13105551234" defaultValue={state?.values?.mobilePhone ?? defaults?.mobilePhone ?? ""} onBlur={mob.onBlur} onChange={mob.onChange} />
+            <FE msg={mob.error} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className={lbl}>Office Contact<Req /></label>
             <input name="officeContactNumber" className={icls(e.officeContactNumber?.[0])} placeholder="+1 555 000 0001" defaultValue={state?.values?.officeContactNumber ?? defaults?.officeContactNumber} />
             <FE msg={e.officeContactNumber?.[0]} />
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className={lbl}>Fax <span className="font-normal text-gray-400">(Optional)</span></label>
             <input name="fax" className={icls()} placeholder="+1 555 000 0002" defaultValue={state?.values?.fax ?? defaults?.fax} />

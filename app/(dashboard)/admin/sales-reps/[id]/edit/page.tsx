@@ -49,6 +49,7 @@ export default async function EditSalesRepPage({ params }: Props) {
           email:             rep.email,
           loginId:           rep.loginId          ?? undefined,
           phone:             rep.phone        ?? undefined,
+          mobilePhone:       rep.mobilePhone  ?? undefined,
           commission:        rep.commission,
           billingAddress:    rep.billingAddress  ?? undefined,
           shippingAddress:   rep.shippingAddress ?? undefined,

@@ -14,6 +14,7 @@ import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
+import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 
 const BaseSchema = z.object({
   email:               z.string().email("Valid email is required"),
@@ -33,6 +34,7 @@ const BaseSchema = z.object({
   state:               z.string().min(1, "State is required"),
   zipCode:             z.string().min(1, "Zip code is required"),
   phone:               z.string().min(1, "Phone is required"),
+  mobilePhone:         z.string().optional(),
   officeContactNumber: z.string().min(1, "Office contact person is required"),
   fax:                 z.string().optional(),
   nameOfPractice:      z.string().min(1, "Name of practice is required"),
@@ -101,6 +103,7 @@ export async function registerPhysician(
     state:               (formData.get("state") as string)?.trim() ?? "",
     zipCode:             (formData.get("zipCode") as string)?.trim(),
     phone:               (formData.get("phone") as string)?.trim(),
+    mobilePhone:         (formData.get("mobilePhone") as string)?.trim() || undefined,
     officeContactNumber: (formData.get("officeContactNumber") as string)?.trim(),
     fax:                 (formData.get("fax") as string)?.trim(),
     nameOfPractice:      (formData.get("nameOfPractice") as string)?.trim(),
@@ -168,6 +171,7 @@ export async function registerPhysician(
       data: {
         ...rest,
         websiteLink: storedWebsite(rest.websiteLink),
+        mobilePhone: storedMobilePhone(rest.mobilePhone),
         password:          hashed,
         hasCustomPassword: true,
         fieldsOfSpeciality,

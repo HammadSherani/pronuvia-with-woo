@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { LoginIdSchema } from "@/lib/validations/login-id";
+import { validMobilePhone, MOBILE_PHONE_ERROR } from "@/lib/validations/mobile-phone";
+
+// Optional; null clears it on update
+const MobilePhone = z.string().trim().nullable().optional().refine(validMobilePhone, MOBILE_PHONE_ERROR);
 
 export const CreateSalesRepSchema = z.object({
   firstName:         z.string().min(1, "First name is required").trim(),
@@ -9,6 +13,7 @@ export const CreateSalesRepSchema = z.object({
   // unique index (it treats every missing value as the same key)
   loginId:           z.string().trim().min(1, "Login ID is required").pipe(LoginIdSchema),
   phone:             z.string().optional(),
+  mobilePhone:       MobilePhone,
   commission:        z.number().min(0, "Must be ≥ 0").max(100, "Must be ≤ 100").default(0),
   billingAddress:    z.string().optional(),
   shippingAddress:   z.string().optional(),
@@ -27,6 +32,7 @@ export const UpdateSalesRepSchema = z.object({
   email:             z.string().email("Invalid email address").trim().toLowerCase().optional(),
   loginId:           LoginIdSchema.optional(),
   phone:             z.string().optional(),
+  mobilePhone:       MobilePhone,
   commission:        z.number().min(0).max(100).optional(),
   billingAddress:    z.string().optional(),
   shippingAddress:   z.string().optional(),

@@ -10,10 +10,11 @@ import { AddressFields, migrateAddressData, type AddressData, EMPTY_ADDRESS } fr
 import { formatDateLong } from "@/lib/utils/timezone";
 import { formatAddressLines, toAddress1Shape } from "@/lib/addresses/formats";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
+import { useMobilePhoneCheck } from "@/components/shared/use-website-check";
 
 type Rep = {
   firstName: string; lastName: string; name: string; email: string; loginId: string | null;
-  phone: string | null; website: string | null;
+  phone: string | null; mobilePhone: string | null; website: string | null;
   commission: number; walletBalance: number; ordersCount: number;
   billingAddress: string | null; shippingAddress: string | null;
   bankName: string | null; bankAccountName: string | null;
@@ -132,7 +133,8 @@ function ViewMode({ r, onEdit }: { r: Rep; onEdit: () => void }) {
         <InfoRow label="Last Name"  value={r.lastName} />
         <InfoRow label="Email"      value={r.email} />
         <InfoRow label="Login ID"   value={r.loginId} />
-        <InfoRow label="Phone"      value={r.phone} />
+        <InfoRow label="Phone Number" value={r.phone} />
+        <InfoRow label="Mobile Phone Number" value={r.mobilePhone} />
         <InfoRow label="Website"    value={r.website} />
       </Section>
 
@@ -171,6 +173,7 @@ function EditMode({ r, onCancel }: { r: Rep; onCancel: () => void }) {
   const [shippingAddr, setShippingAddr] = useState<AddressData>(() => parseAddr(r.shippingAddress));
 
   const errs = state?.errors ?? {};
+  const mob = useMobilePhoneCheck(errs.mobilePhone?.[0]);
 
   useEffect(() => {
     if (state?.success) {
@@ -222,9 +225,13 @@ function EditMode({ r, onCancel }: { r: Rep; onCancel: () => void }) {
           <Field label="Email (read-only)">
             <input value={r.email} disabled className={inp} />
           </Field>
-          <Field label="Phone" error={errs.phone?.[0]}>
+          <Field label="Phone Number" error={errs.phone?.[0]}>
             <input name="phone" defaultValue={r.phone ?? ""} placeholder="+1 (555) 000-0000"
               className={errs.phone ? inpErr : inp} />
+          </Field>
+          <Field label="Mobile Phone Number (Optional)" error={mob.error}>
+            <input name="mobilePhone" type="tel" inputMode="tel" defaultValue={r.mobilePhone ?? ""} placeholder="+13105551234"
+              className={mob.error ? inpErr : inp} onBlur={mob.onBlur} onChange={mob.onChange} />
           </Field>
           <div className="col-span-2">
             <Field label="Website" error={errs.website?.[0]}>

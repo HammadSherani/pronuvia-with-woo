@@ -1,6 +1,7 @@
 ﻿"use server";
 
 import { pendingCommissionByUser } from "@/lib/commission/lines";
+import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { parseBankAccountType, parseBankOwnershipType, bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
@@ -28,6 +29,7 @@ function parseCreate(formData: FormData) {
     email:             (formData.get("email")             as string)?.trim() || "",
     loginId:           (formData.get("loginId")             as string)?.trim() ?? "",
     phone:             (formData.get("phone")             as string) || undefined,
+    mobilePhone:       storedMobilePhone(formData.get("mobilePhone")) ?? undefined,
     commission:        Number(formData.get("commission") ?? 0),
     billingAddress:    (formData.get("billingAddress")    as string) || undefined,
     shippingAddress:   (formData.get("shippingAddress")   as string) || undefined,
@@ -49,6 +51,8 @@ function parseUpdate(formData: FormData) {
     email:             (formData.get("email")             as string)?.trim() || undefined,
     loginId:           (formData.get("loginId")             as string)?.trim() || undefined,
     phone:             (formData.get("phone")             as string) || undefined,
+    // Present on the form: an emptied field clears it (null)
+    mobilePhone:       formData.has("mobilePhone") ? storedMobilePhone(formData.get("mobilePhone")) : undefined,
     commission:        num("commission"),
     billingAddress:    (formData.get("billingAddress")    as string) || undefined,
     shippingAddress:   (formData.get("shippingAddress")   as string) || undefined,
@@ -262,7 +266,7 @@ export async function getAllSalesRepsForExport() {
   const reps = await prisma.salesRepresentative.findMany({
     select: {
       id: true, name: true, firstName: true, lastName: true,
-      email: true, loginId: true, phone: true, commission: true, ordersCount: true, walletBalance: true,
+      email: true, loginId: true, phone: true, mobilePhone: true, commission: true, ordersCount: true, walletBalance: true,
       billingAddress: true, shippingAddress: true,
       bankName: true, bankAccountNumber: true, bankAccountName: true,
       swiftCode: true, routingNumber: true, bankAccountType: true, bankOwnershipType: true,
@@ -284,7 +288,7 @@ export async function getSalesRepById(id: string) {
     select: {
       id: true, name: true, firstName: true, lastName: true, email: true,
       loginId: true,
-      phone: true, website: true, commission: true, ordersCount: true, walletBalance: true,
+      phone: true, mobilePhone: true, website: true, commission: true, ordersCount: true, walletBalance: true,
       billingAddress: true, shippingAddress: true,
       bankName: true, bankAccountNumber: true, bankAccountName: true, swiftCode: true, routingNumber: true,
       bankAccountType: true, bankOwnershipType: true,

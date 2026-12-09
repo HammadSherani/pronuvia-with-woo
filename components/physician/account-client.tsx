@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { bankAccountTypeLabel, bankOwnershipLabel } from "@/lib/bank/labels";
-import { useWebsiteCheck } from "@/components/shared/use-website-check";
+import { useWebsiteCheck, useMobilePhoneCheck } from "@/components/shared/use-website-check";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -21,7 +21,7 @@ const SPECIALTIES = [
 
 type Physician = {
   firstName: string; lastName: string; email: string; loginId: string | null;
-  phone: string | null; officeContactNumber: string | null; fax: string | null;
+  phone: string | null; mobilePhone: string | null; officeContactNumber: string | null; fax: string | null;
   nameOfPractice: string | null; license: string | null;
   yearsInPractice: number | null; aictherapy: string | null;
   credential: string | null; patientsPerMonth: number | null;
@@ -134,7 +134,8 @@ function ViewMode({ p, onEdit }: { p: Physician; onEdit: () => void }) {
         <InfoRow label="Last Name"       value={p.lastName} />
         <InfoRow label="Email"           value={p.email} />
         <InfoRow label="Login ID"        value={p.loginId} />
-        <InfoRow label="Phone"           value={p.phone} />
+        <InfoRow label="Phone Number"    value={p.phone} />
+        <InfoRow label="Mobile Phone Number" value={p.mobilePhone} />
         <InfoRow label="Office Contact"  value={p.officeContactNumber} />
         <InfoRow label="Fax"             value={p.fax} />
       </Section>
@@ -214,6 +215,7 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
 
   const e = state?.errors ?? {};
   const web = useWebsiteCheck(e.websiteLink?.[0]);
+  const mob = useMobilePhoneCheck(e.mobilePhone?.[0]);
 
   function toggle(s: string) {
     setSpecialties((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
@@ -274,17 +276,22 @@ function EditMode({ p, onCancel }: { p: Physician; onCancel: () => void }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Phone *" error={e.phone?.[0]}>
+          <Field label="Phone Number *" error={e.phone?.[0]}>
             <input name="phone" required defaultValue={p.phone ?? ""} className={e.phone ? inpErr : inp} />
           </Field>
-          <Field label="Office Contact *" error={e.officeContactNumber?.[0]}>
-            <input name="officeContactNumber" required defaultValue={p.officeContactNumber ?? ""} className={e.officeContactNumber ? inpErr : inp} />
+          <Field label="Mobile Phone Number (Optional)" error={mob.error}>
+            <input name="mobilePhone" type="tel" inputMode="tel" placeholder="+13105551234" defaultValue={p.mobilePhone ?? ""} className={mob.error ? inpErr : inp} onBlur={mob.onBlur} onChange={mob.onChange} />
           </Field>
         </div>
 
-        <Field label="Fax (Optional)" error={e.fax?.[0]}>
-          <input name="fax" defaultValue={p.fax ?? ""} className={e.fax ? inpErr : inp} />
-        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Office Contact *" error={e.officeContactNumber?.[0]}>
+            <input name="officeContactNumber" required defaultValue={p.officeContactNumber ?? ""} className={e.officeContactNumber ? inpErr : inp} />
+          </Field>
+          <Field label="Fax (Optional)" error={e.fax?.[0]}>
+            <input name="fax" defaultValue={p.fax ?? ""} className={e.fax ? inpErr : inp} />
+          </Field>
+        </div>
       </div>
 
       {/* ── Practice Information ── */}

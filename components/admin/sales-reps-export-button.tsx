@@ -20,6 +20,7 @@ export function SalesRepsExportButton() {
         "Email":               r.email,
         "Login ID":            r.loginId ?? "",
         "Phone":               r.phone ?? "",
+        "Mobile Phone":        r.mobilePhone ?? "",
         "Commission (%)":      r.commission,
         "Total Orders":        r.ordersCount,
         "Commission to Pay ($)": r.walletBalance,

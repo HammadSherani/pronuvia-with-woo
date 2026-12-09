@@ -15,7 +15,7 @@ import { formatDate, toDateInputValue } from "@/lib/utils/timezone";
 type Physician = {
   id: string; isApproved: ApprovalStatus;
   firstName: string; lastName: string; email: string; loginId: string | null;
-  nameOfPractice: string | null; phone: string | null;
+  nameOfPractice: string | null; phone: string | null; mobilePhone: string | null;
   officeContactNumber: string | null; fax: string | null;
   addressOne: string | null; addressTwo: string | null;
   city: string | null; state: string | null; zipCode: string | null; country: string | null;
@@ -48,6 +48,7 @@ function exportToExcel(physicians: Physician[]) {
     "Email":                    p.email,
     "Login ID":                 p.loginId ?? "",
     "Phone":                    p.phone ?? "",
+    "Mobile Phone":             p.mobilePhone ?? "",
     "Office Phone":             p.officeContactNumber ?? "",
     "Fax":                      p.fax ?? "",
     "Practice Name":            p.nameOfPractice ?? "",

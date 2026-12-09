@@ -12,7 +12,7 @@ export default async function SalesAccountPage() {
     where: { id: session.userId },
     select: {
       firstName: true, lastName: true, name: true, email: true, loginId: true,
-      phone: true, website: true,
+      phone: true, mobilePhone: true, website: true,
       commission: true, walletBalance: true, ordersCount: true,
       billingAddress: true, shippingAddress: true,
       bankName: true, bankAccountName: true, bankAccountNumber: true, bankAccountType: true, bankOwnershipType: true, swiftCode: true, routingNumber: true,
