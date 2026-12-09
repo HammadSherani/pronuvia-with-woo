@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import Link from "next/link";
 import { Country } from "country-state-city";
 import { requirePhysician } from "@/lib/auth/dal";
@@ -320,7 +321,7 @@ export default async function PhysicianInvoicePage({ params }: Props) {
             <div className="border-t border-gray-100 pt-5 text-center">
               <p className="text-sm font-semibold text-gray-700">Thank you for your order!</p>
               <p className="text-xs text-gray-400 mt-1">
-                For questions, contact your account manager or reach us at support@pronuvia.com
+                For questions, contact your account manager or reach us at {CONTACT_EMAIL}
               </p>
             </div>
           </div>

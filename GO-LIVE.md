@@ -99,7 +99,7 @@ Gray (`gray-elephant-251225.hostingersite.com`) live site ki **poori copy** bant
 | `PAYOUTS_LOCKED` | `1` jab tak client Needs review aur payouts check na kar le; `PAYOUTS_TEST_ACCOUNTS` aur `EMAIL_ALLOWLIST` **khaali** (production) |
 | `WOO_SSO_SECRET` | random, wahi jo `wp-config.php` ke `PRONUVIA_SSO_SECRET` mein (khaali ho to WP links password maangenge) |
 | `WP_MAIL_KEY` | wahi jo login2 ke `wp-config.php` ke `PRONUVIA_MAIL_KEY` mein: set ho to **har email WordPress (WP Mail SMTP) se**, SendGrid / SMTP istemal nahi hote |
-| `SMTP_FROM`, `MAIL_REPLY_TO` | live (From / Reply-To jo WordPress ko diye jate hain). `SENDGRID_API_KEY` / `SMTP_*` khaali (client SendGrid nahi chahta) |
+| `SMTP_FROM` | live (From jo WordPress ko diya jata hai). Reply-To env se nahi aata: hamesha `info@pronuvia.com` (`lib/contact.ts`), `MAIL_REPLY_TO` ab istemal nahi hota. `SENDGRID_API_KEY` / `SMTP_*` khaali (client SendGrid nahi chahta) |
 | `PAYOUT_TIMEZONE` | jaise abhi |
 | `CLOUDINARY_*` | jaise abhi |
 
