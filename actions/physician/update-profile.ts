@@ -109,7 +109,8 @@ export async function updatePhysicianProfile(
     data: {
       ...normalizeBank(validated.data),
       fax:         validated.data.fax || null,
-      mobilePhone: storedMobilePhone(validated.data.mobilePhone),
+      // Only when the form has the field; emptied → cleared (null)
+      ...(formData.has("mobilePhone") && { mobilePhone: storedMobilePhone(validated.data.mobilePhone) }),
       websiteLink: storedWebsite(validated.data.websiteLink),
       fieldsOfSpeciality,
       // Clear notify flag once bank details are provided
