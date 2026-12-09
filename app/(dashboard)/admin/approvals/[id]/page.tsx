@@ -30,7 +30,7 @@ export default async function ApprovalDetailPage({ params }: Props) {
     select: {
       id: true,
       firstName: true, lastName: true, email: true, loginId: true,
-      phone: true, officeContactNumber: true, fax: true,
+      phone: true, mobilePhone: true, officeContactNumber: true, fax: true,
       aictherapy: true, license: true, websiteLink: true,
       addressOne: true, addressTwo: true, city: true, state: true, zipCode: true,
       nameOfPractice: true, yearsInPractice: true, credential: true, patientsPerMonth: true, fieldsOfSpeciality: true,
@@ -129,7 +129,8 @@ export default async function ApprovalDetailPage({ params }: Props) {
           <InfoRow label="Last Name"    value={p.lastName} />
           <InfoRow label="Email"        value={p.email} />
           <InfoRow label="Login ID"     value={p.loginId || "Not set"} />
-          <InfoRow label="Phone" value={p.phone} />
+          <InfoRow label="Phone Number" value={p.phone} />
+          <InfoRow label="Mobile Phone Number" value={p.mobilePhone} />
           <InfoRow label="Office Phone" value={p.officeContactNumber} />
           <InfoRow label="Fax"          value={p.fax} />
         </div>

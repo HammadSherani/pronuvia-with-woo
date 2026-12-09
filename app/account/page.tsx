@@ -117,7 +117,8 @@ export default async function AccountPage() {
                 <Row label="First Name"     value={physician.firstName} />
                 <Row label="Last Name"      value={physician.lastName} />
                 <Row label="Email"          value={physician.email} />
-                <Row label="Phone"          value={physician.phone} />
+                <Row label="Phone Number"   value={physician.phone} />
+                <Row label="Mobile Phone"   value={physician.mobilePhone} />
                 <Row label="Office Contact" value={physician.officeContactNumber} />
                 <Row label="Fax"            value={physician.fax} />
               </Section>

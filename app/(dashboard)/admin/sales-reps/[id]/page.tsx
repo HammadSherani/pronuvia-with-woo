@@ -100,7 +100,8 @@ export default async function SalesRepViewPage({ params }: Props) {
         <InfoRow label="Last Name" value={rep.lastName} />
         <InfoRow label="Email" value={rep.email} />
         <InfoRow label="Login ID" value={rep.loginId || "Not set"} />
-        <InfoRow label="Phone" value={rep.phone} />
+        <InfoRow label="Phone Number" value={rep.phone} />
+        <InfoRow label="Mobile Phone Number" value={rep.mobilePhone} />
         <InfoRow label="Website" value={rep.website} />
         <InfoRow label="Commission" value={`${rep.commission}%`} />
         <InfoRow label="Commission to Pay" value={`$${rep.walletBalance.toFixed(2)}`} />

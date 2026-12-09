@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { useWebsiteCheck } from "@/components/shared/use-website-check";
+import { useWebsiteCheck, useMobilePhoneCheck } from "@/components/shared/use-website-check";
 import { Country, State } from "country-state-city";
 import toast from "react-hot-toast";
 import { registerPhysician, type RegisterPhysicianState } from "@/actions/website/register-physician";
@@ -55,6 +55,7 @@ export function PhysicianRegisterForm() {
 
   const e = state?.errors ?? {};
   const web = useWebsiteCheck(e.websiteLink?.[0]);
+  const mob = useMobilePhoneCheck(e.mobilePhone?.[0]);
   const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const serverEmailError = e.email?.[0];
   const emailError = serverEmailError && serverEmailError !== "Valid email is required"
@@ -296,16 +297,23 @@ export function PhysicianRegisterForm() {
         <Field label={addressLabels(countryIso).postcode} error={e.zipCode?.[0]}>
           <input required name="zipCode" placeholder="90001" defaultValue={state?.values?.zipCode} className={e.zipCode ? inpErr : inp} />
         </Field>
-        <Field label="Phone" error={e.phone?.[0]}>
+        <Field label="Phone Number" error={e.phone?.[0]}>
           <input required name="phone" type="tel" placeholder="+1 555 000 0000" defaultValue={state?.values?.phone} className={e.phone ? inpErr : inp} />
         </Field>
       </div>
 
-      {/* Office Contact + Fax */}
+      {/* Mobile + Office Contact */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Mobile Phone Number (Optional)" req={false} error={mob.error}>
+          <input name="mobilePhone" type="tel" inputMode="tel" placeholder="+13105551234" defaultValue={state?.values?.mobilePhone} className={mob.error ? inpErr : inp} onBlur={mob.onBlur} onChange={mob.onChange} />
+        </Field>
         <Field label="Office Contact" error={e.officeContactNumber?.[0]}>
           <input required name="officeContactNumber" placeholder="Office contact number" defaultValue={state?.values?.officeContactNumber} className={e.officeContactNumber ? inpErr : inp} />
         </Field>
+      </div>
+
+      {/* Fax */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Fax" req={false} error={e.fax?.[0]}>
           <input name="fax" placeholder="+1 555 000 0002" defaultValue={state?.values?.fax} className={e.fax ? inpErr : inp} />
         </Field>

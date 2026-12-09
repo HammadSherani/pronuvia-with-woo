@@ -11,7 +11,7 @@ export default async function PhysicianAccountPage() {
     where: { id: session.userId },
     select: {
       firstName: true, lastName: true, email: true, loginId: true,
-      phone: true, officeContactNumber: true, fax: true,
+      phone: true, mobilePhone: true, officeContactNumber: true, fax: true,
       nameOfPractice: true, license: true, yearsInPractice: true,
       credential: true, patientsPerMonth: true,
       aictherapy: true, websiteLink: true, fieldsOfSpeciality: true,

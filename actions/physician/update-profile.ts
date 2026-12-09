@@ -5,12 +5,14 @@ import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules
 import { prisma } from "@/lib/db/prisma";
 import { requirePhysician } from "@/lib/auth/dal";
 import { scheduleWooCustomerSync } from "@/lib/woo/customers";
+import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
 
 const Schema = z.object({
   firstName:           z.string().min(1, "First name is required"),
   lastName:            z.string().min(1, "Last name is required"),
   phone:               z.string().min(1, "Phone is required"),
+  mobilePhone:         z.string().optional(),
   officeContactNumber: z.string().min(1, "Office contact is required"),
   fax:                 z.string().optional(),
   nameOfPractice:      z.string().min(1, "Practice name is required"),
@@ -50,6 +52,7 @@ export async function updatePhysicianProfile(
     firstName:           (formData.get("firstName") as string)?.trim(),
     lastName:            (formData.get("lastName") as string)?.trim(),
     phone:               (formData.get("phone") as string)?.trim(),
+    mobilePhone:         (formData.get("mobilePhone") as string)?.trim(),
     officeContactNumber: (formData.get("officeContactNumber") as string)?.trim(),
     fax:                 (formData.get("fax") as string)?.trim(),
     nameOfPractice:      (formData.get("nameOfPractice") as string)?.trim(),
@@ -106,6 +109,7 @@ export async function updatePhysicianProfile(
     data: {
       ...normalizeBank(validated.data),
       fax:         validated.data.fax || null,
+      mobilePhone: storedMobilePhone(validated.data.mobilePhone),
       websiteLink: storedWebsite(validated.data.websiteLink),
       fieldsOfSpeciality,
       // Clear notify flag once bank details are provided

@@ -2,7 +2,9 @@
 // website sign-up, the doctor's own Edit Profile, the admin add / edit form and
 // the rep's "Add Physician". Client-safe (no server imports).
 
-/** Fields every form needs (the same as sign-up). Fax, credential, patients per month and website are optional. */
+import { validMobilePhone, MOBILE_PHONE_ERROR } from "./mobile-phone";
+
+/** Fields every form needs (the same as sign-up). Mobile phone, fax, credential, patients per month and website are optional. */
 export const DOCTOR_REQUIRED: Record<string, string> = {
   phone:               "Phone is required",
   officeContactNumber: "Office contact is required",
@@ -49,6 +51,7 @@ export function doctorFieldErrors(
   const site = String(raw.websiteLink ?? "").trim();
   const unchanged = opts.savedWebsite != null && site === String(opts.savedWebsite).trim();
   if (site && !unchanged && !validWebsite(site)) e.websiteLink = [WEBSITE_ERROR];
+  if (!validMobilePhone(raw.mobilePhone)) e.mobilePhone = [MOBILE_PHONE_ERROR];
   return e;
 }
 

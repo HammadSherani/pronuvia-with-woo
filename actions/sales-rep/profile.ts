@@ -7,11 +7,13 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { revalidatePath } from "next/cache";
 import { scheduleWooCustomerSync } from "@/lib/woo/customers";
 import { bankFieldErrors, normalizeBank } from "@/lib/bank/labels";
+import { validMobilePhone, storedMobilePhone, MOBILE_PHONE_ERROR } from "@/lib/validations/mobile-phone";
 
 const ProfileSchema = z.object({
   firstName:       z.string().min(1, "First name is required"),
   lastName:        z.string().min(1, "Last name is required"),
   phone:           z.string().optional(),
+  mobilePhone:     z.string().trim().nullable().optional().refine(validMobilePhone, MOBILE_PHONE_ERROR),
   website:         z.string().url("Must be a valid URL").optional().or(z.literal("")),
   billingAddress:  z.string().optional(),
   shippingAddress: z.string().optional(),
@@ -51,6 +53,8 @@ export async function updateSalesRepProfile(
     firstName:         formData.get("firstName"),
     lastName:          formData.get("lastName"),
     phone:             formData.get("phone") || undefined,
+    // Present on the form: an emptied field clears it (null)
+    mobilePhone:       formData.has("mobilePhone") ? storedMobilePhone(formData.get("mobilePhone")) : undefined,
     website:           formData.get("website") || undefined,
     billingAddress:    formData.get("billingAddress") || undefined,
     shippingAddress:   formData.get("shippingAddress") || undefined,

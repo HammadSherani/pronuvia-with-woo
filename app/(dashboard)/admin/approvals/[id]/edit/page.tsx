@@ -60,6 +60,7 @@ export default async function EditPendingPhysicianPage({ params }: Props) {
           email:               p.email,
           loginId:             p.loginId            ?? undefined,
           phone:               p.phone               ?? undefined,
+          mobilePhone:         p.mobilePhone         ?? undefined,
           officeContactNumber: p.officeContactNumber  ?? undefined,
           fax:                 p.fax                  ?? undefined,
           aictherapy:          p.aictherapy           ?? undefined,

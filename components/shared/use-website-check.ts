@@ -2,20 +2,31 @@
 
 import { useState } from "react";
 import { validWebsite, WEBSITE_ERROR } from "@/lib/validations/doctor-rules";
+import { validMobilePhone, MOBILE_PHONE_ERROR } from "@/lib/validations/mobile-phone";
 
 /**
- * The Website field's check as soon as the field is left (the same rule the
- * server applies on save): the error shows under the field right away and
- * goes once the value is fixed. Until the field is checked here, the
- * server's error (after a submit) is shown.
+ * A field's check as soon as the field is left (the same rule the server
+ * applies on save): the error shows under the field right away and goes once
+ * the value is fixed. Until the field is checked here, the server's error
+ * (after a submit) is shown.
  */
-export function useWebsiteCheck(serverError?: string) {
+function useFieldCheck(valid: (v: string) => boolean, message: string, serverError?: string) {
   // undefined: not checked here yet; null: checked, fine; string: the error
   const [local, setLocal] = useState<string | null | undefined>(undefined);
   return {
     error: local === undefined ? serverError : local ?? undefined,
-    onBlur:   (e: React.FocusEvent<HTMLInputElement>) => setLocal(validWebsite(e.target.value) ? null : WEBSITE_ERROR),
+    onBlur:   (e: React.FocusEvent<HTMLInputElement>) => setLocal(valid(e.target.value) ? null : message),
     // Fixed while typing: the error goes (a new one only shows on leaving the field)
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => { if (local && validWebsite(e.target.value)) setLocal(null); },
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => { if (local && valid(e.target.value)) setLocal(null); },
   };
+}
+
+/** The Website field. */
+export function useWebsiteCheck(serverError?: string) {
+  return useFieldCheck(validWebsite, WEBSITE_ERROR, serverError);
+}
+
+/** The optional Mobile Phone Number field (+ and numbers only). */
+export function useMobilePhoneCheck(serverError?: string) {
+  return useFieldCheck(validMobilePhone, MOBILE_PHONE_ERROR, serverError);
 }

@@ -10,6 +10,7 @@ import { Country, State } from "country-state-city";
 import { toLineAddress } from "@/lib/addresses/formats";
 import type { SalesRepActionState } from "@/actions/admin/manage-sales-reps";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
+import { useMobilePhoneCheck } from "@/components/shared/use-website-check";
 
 interface SalesRepFormProps {
   action: (state: SalesRepActionState, formData: FormData) => Promise<SalesRepActionState>;
@@ -18,7 +19,7 @@ interface SalesRepFormProps {
   successRedirect?: string;
   isEdit?: boolean;
   defaults?: {
-    firstName?: string; lastName?: string; email?: string; loginId?: string; phone?: string;
+    firstName?: string; lastName?: string; email?: string; loginId?: string; phone?: string; mobilePhone?: string;
     commission?: number; billingAddress?: string; shippingAddress?: string;
     bankName?: string; bankAccountNumber?: string; bankAccountName?: string; swiftCode?: string; routingNumber?: string;
     bankAccountType?: string; bankOwnershipType?: string;
@@ -77,6 +78,7 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
   }, [state]);
 
   const e = state?.errors ?? {};
+  const mob = useMobilePhoneCheck(e.mobilePhone?.[0]);
 
   // Client-side check before the server action; returning false cancels submit
   function checkAccountNumbers() {
@@ -135,8 +137,13 @@ export function SalesRepForm({ action, submitLabel, backHref, successRedirect, i
         </div>
         <div className="grid grid-cols-2 gap-4 mt-4">
           <div>
-            <label className={lbl}>Phone</label>
+            <label className={lbl}>Phone Number</label>
             <input name="phone" className={icls()} placeholder="+1 555 000 0000" defaultValue={defaults?.phone} />
+          </div>
+          <div>
+            <label className={lbl}>Mobile Phone Number <span className="font-normal text-gray-400">(Optional)</span></label>
+            <input name="mobilePhone" type="tel" inputMode="tel" className={icls(mob.error)} placeholder="+13105551234" defaultValue={defaults?.mobilePhone ?? ""} onBlur={mob.onBlur} onChange={mob.onChange} />
+            <FE msg={mob.error} />
           </div>
         </div>
       </div>

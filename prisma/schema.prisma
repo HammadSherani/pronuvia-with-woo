@@ -49,6 +49,7 @@ model SalesRepresentative {
   website           String?
   password          String
   phone             String?
+  mobilePhone       String?
   ordersCount       Int      @default(0)
   commission        Float    @default(0)
   walletBalance     Float    @default(0)
@@ -99,6 +100,7 @@ model PartneringPhysician {
   zipCode             String?
   country             String?
   phone               String?
+  mobilePhone         String?
   officeContactNumber String?
   fax                 String?
   nameOfPractice      String?

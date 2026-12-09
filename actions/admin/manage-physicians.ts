@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireAdmin } from "@/lib/auth/dal";
 import { z } from "zod";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
+import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { hashPassword } from "@/lib/auth/password";
 import { generateResetToken } from "@/lib/auth/reset-token";
 import { CreatePhysicianSchema, UpdatePhysicianSchema } from "@/lib/validations/physician";
@@ -47,6 +48,7 @@ export async function adminCreatePhysician(
     zipCode: (formData.get("zipCode") as string) || undefined,
     country: (formData.get("country") as string) ?? "",
     phone: (formData.get("phone") as string) || undefined,
+    mobilePhone: (formData.get("mobilePhone") as string) || undefined,
     officeContactNumber: (formData.get("officeContactNumber") as string) || undefined,
     fax: (formData.get("fax") as string) || undefined,
     nameOfPractice: (formData.get("nameOfPractice") as string) || undefined,
@@ -146,6 +148,7 @@ export async function adminCreatePhysician(
         addedByRole:         Role.ADMIN,
         addedByAdminId:      session.userId,
         websiteLink:         storedWebsite(rest.websiteLink),
+        mobilePhone:         storedMobilePhone(rest.mobilePhone),
         passwordResetToken:  token,
         passwordResetExpiry: expiry,
       },
@@ -245,6 +248,7 @@ export async function updatePhysician(
     zipCode: (formData.get("zipCode") as string) || undefined,
     country: (formData.get("country") as string) || undefined,
     phone: (formData.get("phone") as string) || undefined,
+    mobilePhone: (formData.get("mobilePhone") as string) || undefined,
     officeContactNumber: (formData.get("officeContactNumber") as string) || undefined,
     fax: (formData.get("fax") as string) || undefined,
     nameOfPractice: (formData.get("nameOfPractice") as string) || undefined,
@@ -313,6 +317,8 @@ export async function updatePhysician(
       where: { id },
       data: {
         ...normalizeBank(validated.data),
+        // Explicit, so an emptied field clears it
+        ...(formData.has("mobilePhone") && { mobilePhone: storedMobilePhone(formData.get("mobilePhone")) }),
         salesRepId: salesRepIdToSet,
       },
     });
@@ -402,7 +408,7 @@ export async function getPhysicianById(id: string) {
     select: {
       id: true, isApproved: true,
       firstName: true, lastName: true, email: true, loginId: true,
-      phone: true, officeContactNumber: true, fax: true,
+      phone: true, mobilePhone: true, officeContactNumber: true, fax: true,
       aictherapy: true, license: true, websiteLink: true,
       addressOne: true, addressTwo: true, city: true, state: true, zipCode: true, country: true,
       nameOfPractice: true, yearsInPractice: true, credential: true, patientsPerMonth: true, fieldsOfSpeciality: true,

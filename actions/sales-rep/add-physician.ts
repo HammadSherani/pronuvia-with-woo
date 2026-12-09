@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireSalesRep } from "@/lib/auth/dal";
 import { z } from "zod";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
+import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { hashPassword } from "@/lib/auth/password";
 import { CreatePhysicianSchema } from "@/lib/validations/physician";
 import { Role, ApprovalStatus } from "@/generated/prisma/enums";
@@ -45,6 +46,7 @@ export async function salesRepAddPhysician(
     zipCode: (formData.get("zipCode") as string) || undefined,
     country: (formData.get("country") as string) || undefined,
     phone: (formData.get("phone") as string) || undefined,
+    mobilePhone: (formData.get("mobilePhone") as string) || undefined,
     officeContactNumber: (formData.get("officeContactNumber") as string) || undefined,
     fax: (formData.get("fax") as string) || undefined,
     nameOfPractice: (formData.get("nameOfPractice") as string) || undefined,
@@ -133,6 +135,7 @@ export async function salesRepAddPhysician(
         addedByRole: Role.SALES_REP,
         salesRepId:  session.userId,
         websiteLink: storedWebsite(rest.websiteLink),
+        mobilePhone: storedMobilePhone(rest.mobilePhone),
       },
     });
   } catch (err) {
