@@ -1152,6 +1152,8 @@ export function orderRefundEmail(opts: {
   orderNumber:      string;
   orderDate:        Date;
   refundAmount:     number;
+  /** Only part of the order was refunded */
+  partial?:         boolean;
   reason?:          string | null;
   note?:            string | null;
   items:            { title: string; variantSize?: string; quantity: number; unitPrice: number; lineTotal: number }[];
@@ -1165,7 +1167,8 @@ export function orderRefundEmail(opts: {
   contactEmail?:    string | null;
   contactPhone?:    string | null;
 }) {
-  const subject = `Order Refunded: ${opts.orderNumber}`;
+  const heading = `${opts.partial ? "Order Partially Refunded" : "Order Refunded"}: ${opts.orderNumber}`;
+  const subject = heading;
 
   const rows = opts.items.map((i) => `
     <tr>
@@ -1188,9 +1191,11 @@ export function orderRefundEmail(opts: {
   const originalTotal = opts.subtotal + opts.shippingCost - discount;
 
   const html = base(`
-    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${C.ink};">Order Refunded: ${opts.orderNumber}</h1>
+    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${C.ink};">${heading}</h1>
     <p style="margin:0 0 24px;font-size:15px;color:${C.textSoft};line-height:1.6;">
-      Hello, your order on Pronuvia has been refunded. Here are the details for your reference:
+      ${opts.partial
+        ? `Hello, your order on Pronuvia has been partially refunded. Amount refunded: <strong style="color:${C.text};">$${opts.refundAmount.toFixed(2)}</strong>. Here are the details for your reference:`
+        : "Hello, your order on Pronuvia has been refunded. Here are the details for your reference:"}
     </p>
 
     <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:${C.navy};">
