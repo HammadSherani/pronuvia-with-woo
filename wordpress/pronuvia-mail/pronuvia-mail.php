@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pronuvia Mail
  * Description: Sends the Pronuvia portal's emails (orders, refunds, payouts with their PDF statement, accounts, team alerts) through this WordPress site with wp_mail(), so they go out the same way as the site's own emails: through WP Mail SMTP, from the address set there (info@pronuvia.com). Only the portal's server can use it: it must send the secret key PRONUVIA_MAIL_KEY set in wp-config.php.
- * Version:     1.2.0
+ * Version:     1.2.1
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
@@ -163,13 +163,14 @@ add_action(
  * One email, not two. The portal already sends these itself, so WooCommerce's
  * own copy is not sent for Pronuvia orders (those carrying pronuvia_order_id):
  *   - "Processing order": the portal's "Thank you for your order" (copy to the doctor);
- *   - "Refunded order": the portal's refund email (also for refunds made in WP admin).
+ *   - "Refunded order", full and partial (WooCommerce gives a partial refund its own
+ *     email id): the portal's refund email (also for refunds made in WP admin).
  * Other orders keep them, as set in WooCommerce > Settings > Emails.
  */
 function pronuvia_mail_is_pronuvia_order( $order ) {
 	return $order instanceof WC_Order && '' !== (string) $order->get_meta( 'pronuvia_order_id' );
 }
-foreach ( array( 'customer_processing_order', 'customer_refunded_order' ) as $pronuvia_mail_email_id ) {
+foreach ( array( 'customer_processing_order', 'customer_refunded_order', 'customer_partially_refunded_order' ) as $pronuvia_mail_email_id ) {
 	add_filter(
 		'woocommerce_email_enabled_' . $pronuvia_mail_email_id,
 		function ( $enabled, $order ) {

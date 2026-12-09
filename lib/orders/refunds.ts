@@ -216,6 +216,7 @@ async function refundEmail(order: RefundOrder, p: Plan, amount: number, reason: 
       orderNumber:     order.orderNumber,
       orderDate:       order.createdAt,
       refundAmount:    amount || p.eventTotal,
+      partial:         !p.isFull,
       reason:          reason.trim() || null,
       note:            reason.trim() || null,
       items: p.lines.map((l) => ({
