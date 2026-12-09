@@ -99,9 +99,9 @@ export async function pushOrderToWoo(orderId: string, changes: WooChanges): Prom
   const shipping = changes.shipping !== undefined ? toWooAddress(changes.shipping) : null;
   const billing  = changes.billing  !== undefined ? toWooAddress(changes.billing)  : null;
 
-  // Never "refunded": Woo would then refund the whole remaining amount by
-  // itself. Woo turns Refunded from real refunds (lib/orders/refunds.ts);
-  // our REFUNDED rides in the meta.
+  // Never "refunded" from here: Woo would then refund the whole remaining
+  // amount by itself. Refunded is set after real refunds instead
+  // (markRefundedInWoo in lib/orders/refunds.ts); here REFUNDED rides in the meta.
   const status = changes.status && changes.status !== OrderStatus.REFUNDED ? toWooStatus(changes.status) : null;
   await updateWooOrder(order.wooOrderId, {
     ...(status && { status }),
@@ -179,9 +179,9 @@ async function refresh(where: { id: string } | { orderNumber: string }): Promise
   order.status = current.status;
   order.updatedAt = current.updatedAt;
 
-  // Refunded here without all of the money refunded in Woo (e.g. shipping
-  // kept, or set from the status dropdown) stays un-Refunded in Woo on
-  // purpose (see pushOrderToWoo): that is in step
+  // Refunded here without all of the money refunded in Woo, set from the status
+  // dropdown, stays un-Refunded in Woo on purpose (see pushOrderToWoo): that is
+  // in step. (All products refunded is set to Refunded in Woo by importWooRefunds.)
   const refundedHere = order.status === OrderStatus.REFUNDED && metaValue(w, STATUS_META_KEY) === OrderStatus.REFUNDED;
 
   // The statuses disagree: either it was changed in WP admin, or one of our

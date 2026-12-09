@@ -10,6 +10,7 @@ import { addWooOrderNote, getWooRefund, REFUND_ID_KEY, updateWooOrder, type WooO
 import { commissionNet, CUTS_META_KEY, reviewManaged } from "./commission-review";
 import { recordCommissionEvent } from "./commission-history";
 import { rejectAwaitingCommission } from "./commission-cancel";
+import { STATUS_META_KEY } from "./woo-status";
 
 // Refunds are made in WP admin only. Each Woo refund is picked up when the
 // order is brought up to date (webhook, cron, opening it) and recorded here
@@ -254,6 +255,7 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
     where: { orderId, wooRefundId: { in: w.refunds.map((r) => r.id) } }, select: { wooRefundId: true },
   })).map((r) => r.wooRefundId));
 
+  let recorded = false;
   // Oldest first, so refund numbers follow the order they were made in
   for (const summary of [...w.refunds].reverse()) {
     if (known.has(summary.id)) continue;
@@ -297,6 +299,7 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
       refundNumber: count + 1, amount, method: how === "card" ? "stripe" : how === "wallet" ? "wallet" : "manual",
       reason: refund.reason || "Refunded in WooCommerce", wooRefundId: refund.id, source: "woocommerce",
     });
+    if (done) recorded = true;
     if (!done || amount <= 0) continue;
     if (how === "card") await refundCard(done.id, { first: true });
     else if (how === "no-card") await alert(order.orderNumber, `Order ${order.orderNumber}: card refund asked, but no card payment found`,
@@ -304,6 +307,30 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
     // "manual": only a record of money already returned outside the system;
     // the note makes clear later which refunds went to the card
     else if (how === "manual") await wooNote(order.wooOrderId, `Refund of $${amount.toFixed(2)} recorded manually${order.stripePaymentIntentId ? " — card not refunded" : ""}.`);
+  }
+
+  // All products refunded (shipping may be kept): Refunded on the Woo order too
+  if (recorded && w.status !== "refunded" && await markRefundedInWoo(orderId)) {
+    // The caller goes on with this copy of the Woo order: keep it in step
+    w.status = "refunded";
+    w.meta_data = [...(w.meta_data ?? []).filter((m) => m.key !== STATUS_META_KEY), { key: STATUS_META_KEY, value: OrderStatus.REFUNDED }];
+  }
+}
+
+/**
+ * Sets a REFUNDED order to Refunded in WooCommerce. The meta tells the
+ * Pronuvia Card Refunds plugin (1.2.0+) to keep WooCommerce from refunding
+ * what is left (a kept shipping fee) by itself.
+ */
+export async function markRefundedInWoo(orderId: string): Promise<boolean> {
+  const o = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true, wooOrderId: true, orderNumber: true } });
+  if (o?.status !== OrderStatus.REFUNDED || !o.wooOrderId) return false;
+  try {
+    await updateWooOrder(o.wooOrderId, { status: "refunded", meta_data: [{ key: STATUS_META_KEY, value: OrderStatus.REFUNDED }] });
+    return true;
+  } catch (e) {
+    console.error(`[refunds] order ${o.orderNumber}: Refunded status not sent to WooCommerce:`, e);
+    return false;
   }
 }
 
