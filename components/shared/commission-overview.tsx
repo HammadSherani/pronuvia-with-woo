@@ -28,7 +28,10 @@ export async function CommissionOverview({ userId, role }: { userId: string; rol
         ? { physicianId: userId, physicianCommissionAmount: { gt: 0 }, physicianCommissionReview: "AWAITING", status: { notIn: ["CANCELLED", "REFUNDED"] } }
         : { salesRepId: userId, salesRepCommissionAmount: { gt: 0 }, salesRepCommissionReview: "AWAITING", status: { notIn: ["CANCELLED", "REFUNDED"] } },
       orderBy: { createdAt: "desc" },
-      select:  { id: true, orderNumber: true, createdAt: true, physicianCommissionAmount: true, salesRepCommissionAmount: true },
+      select:  {
+        id: true, orderNumber: true, createdAt: true,
+        physicianCommissionAmount: true, salesRepCommissionAmount: true, physicianClawback: true, salesRepClawback: true,
+      },
     }),
     prisma.withdrawRequest.aggregate({ where: { userId, userRole: role, status: "APPROVED" }, _sum: { amount: true } }),
     prisma.commissionLine.aggregate({ where: { userId, userRole: role, status: "NEEDS_REVIEW" }, _sum: { amount: true } }),
@@ -48,7 +51,11 @@ export async function CommissionOverview({ userId, role }: { userId: string; rol
   }
   const payouts = [...groups.values()].sort((a, b) => (a.period ?? "").localeCompare(b.period ?? ""));
   const toPay = r2(lines.reduce((s, l) => s + l.amount, 0));
-  const awaitingSum = r2(awaiting.reduce((s, o) => s + (isDoc ? o.physicianCommissionAmount : o.salesRepCommissionAmount), 0));
+  // Awaiting approval: the commission less what refunds already cut off it
+  const awaitingAmount = (o: (typeof awaiting)[number]) => r2(Math.max(0, isDoc
+    ? o.physicianCommissionAmount - (o.physicianClawback ?? 0)
+    : o.salesRepCommissionAmount  - (o.salesRepClawback  ?? 0)));
+  const awaitingSum = r2(awaiting.reduce((s, o) => s + awaitingAmount(o), 0));
   const underReview = r2(reviewSum._sum.amount ?? 0);
   const base = isDoc ? "/physician" : "/sales";
 
@@ -138,7 +145,7 @@ export async function CommissionOverview({ userId, role }: { userId: string; rol
                 <tr key={o.id}>
                   <td className="px-5 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDate(o.createdAt)}</td>
                   <td className="px-5 py-3 text-xs font-semibold text-gray-700">#{o.orderNumber}</td>
-                  <td className="px-5 py-3 text-right text-sm font-semibold text-gray-800">{fmt(isDoc ? o.physicianCommissionAmount : o.salesRepCommissionAmount)}</td>
+                  <td className="px-5 py-3 text-right text-sm font-semibold text-gray-800">{fmt(awaitingAmount(o))}</td>
                 </tr>
               ))}
             </tbody>
