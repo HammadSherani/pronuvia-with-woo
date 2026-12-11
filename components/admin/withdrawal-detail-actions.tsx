@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { updateWithdrawRequest } from "@/actions/admin/manage-withdrawals";
+import { notifyUserAddBank } from "@/actions/admin/notify-bank";
 
 interface Props {
   requestId: string;
@@ -17,18 +18,31 @@ interface Props {
   unfinished?: boolean;
   /** "Commission … less deductions … = …" when deductions are taken off this payout */
   breakdown?: string | null;
+  /** The user's bank details: without complete ones there is no Approve, only Notify (as on the payout list) */
+  bank?:     "ok" | "partial" | "none";
+  userId?:   string;
+  userRole?: string;
+  /** Already asked to add bank details */
+  notified?: boolean;
 }
 
 function fmt(n: number) {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
-export function WithdrawalDetailActions({ requestId, amount, userName, userEmail, period, locked = false, unfinished = false, breakdown = null }: Props) {
+export function WithdrawalDetailActions({ requestId, amount, userName, userEmail, period, locked = false, unfinished = false, breakdown = null, bank = "ok", userId, userRole, notified = false }: Props) {
   const router = useRouter();
   const [modal, setModal] = useState<"APPROVED" | "REJECTED" | null>(null);
   const [note,  setNote]  = useState("");
   const [busy, start]     = useTransition();
   const [payEarly, setPayEarly] = useState(false);
+  const [notifying, startNotify] = useTransition();
+  const notify = () => startNotify(async () => {
+    if (!userId || (userRole !== "PHYSICIAN" && userRole !== "SALES_REP")) return;
+    const res = await notifyUserAddBank(userId, userRole);
+    if (res.success) { toast.success(res.message); router.refresh(); }
+    else toast.error(res.message);
+  });
   const needsTick = modal === "APPROVED" && unfinished && !payEarly;
 
   const handle = (action: "APPROVED" | "REJECTED") => {
@@ -49,6 +63,23 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
   return (
     <>
       <div className="flex items-center gap-2">
+        {bank !== "ok" ? (
+          <>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg"
+              title={bank === "partial" ? "Bank details are missing a field or have a wrong account / routing number (digits only, routing 9 digits)" : "No bank details yet"}>
+              {bank === "partial" ? "Incomplete bank" : "No bank"}
+            </span>
+            <button
+              type="button"
+              onClick={notify}
+              disabled={locked || notifying}
+              title={locked ? "Payouts are locked" : "Ask the user to add bank details"}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {notifying ? "Sending…" : notified ? "Notify again" : "Notify"}
+            </button>
+          </>
+        ) : (
         <button
           type="button"
           onClick={() => setModal("APPROVED")}
@@ -61,6 +92,7 @@ export function WithdrawalDetailActions({ requestId, amount, userName, userEmail
           </svg>
           Approve
         </button>
+        )}
         <button
           type="button"
           onClick={() => setModal("REJECTED")}

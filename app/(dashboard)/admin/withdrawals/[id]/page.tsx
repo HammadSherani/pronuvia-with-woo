@@ -10,6 +10,7 @@ import { getPayoutStatementOrders } from "@/lib/withdrawals/statement";
 import { periodKeyOf } from "@/lib/commission/lines";
 import { payoutPeriodLabel, deductionBreakdown } from "@/lib/commission/period-label";
 import { adminOrderHref } from "@/lib/woo/admin-links";
+import { bankDetailsComplete, bankDetailsPartial } from "@/lib/bank/labels";
 
 export const metadata = { title: "Withdrawal Orders – Pronuvia Admin" };
 
@@ -66,13 +67,13 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
     isRep
       ? prisma.salesRepresentative.findUnique({
           where:  { id: request.userId },
-          select: { id: true, firstName: true, lastName: true, email: true },
+          select: { id: true, firstName: true, lastName: true, email: true, bankName: true, bankAccountName: true, bankAccountNumber: true, routingNumber: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true },
         })
       : null,
     !isRep
       ? prisma.partneringPhysician.findUnique({
           where:  { id: request.userId },
-          select: { id: true, firstName: true, lastName: true, email: true, nameOfPractice: true },
+          select: { id: true, firstName: true, lastName: true, email: true, nameOfPractice: true, bankName: true, bankAccountName: true, bankAccountNumber: true, routingNumber: true, bankAccountType: true, bankOwnershipType: true, bankNotifyRequested: true },
         })
       : null,
   ]);
@@ -117,7 +118,11 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
 
   const totalCommission = statement.reduce((s, o) => s + o.amount, 0);
   // After refunds, as on the Doctor / Rep Summary: refunded or cancelled orders count nothing
-  const totalRevenue = orders.reduce((s, o) => s + (o.status === "REFUNDED" || o.status === "CANCELLED" ? 0 : Math.max(0, o.total - (o.returnedTotal ?? 0))), 0);
+  const revenueOf = (o: { status: string; total: number; returnedTotal: number | null }) =>
+    o.status === "REFUNDED" || o.status === "CANCELLED" ? 0 : Math.max(0, o.total - (o.returnedTotal ?? 0));
+  const totalRevenue = orders.reduce((s, o) => s + revenueOf(o), 0);
+  // As on the payout list: no Approve without complete bank details (the approval refuses it too)
+  const bank = bankDetailsComplete(user) ? "ok" : bankDetailsPartial(user) ? "partial" : "none";
 
   return (
     <div className="max-w-6xl">
@@ -175,6 +180,10 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
               period={period}
               breakdown={deductionBreakdown(request.amount, deductions)}
               locked={payoutsLockedFor(user?.email)}
+              bank={bank}
+              userId={request.userId}
+              userRole={request.userRole}
+              notified={!!user?.bankNotifyRequested}
               unfinished={!!request.periodKey && request.periodKey >= periodKeyOf(new Date())}
             />
           )}
@@ -256,8 +265,15 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
                     <td className="px-5 py-4 text-xs text-gray-600 max-w-[220px]">
                       <span className="line-clamp-2" title={products}>{products}</span>
                     </td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold text-gray-800">
-                      {fmt(order.total)}
+                    <td className="px-5 py-4 text-right">
+                      {/* After refunds, the same as Total Revenue above */}
+                      <p className="text-sm font-semibold text-gray-800">{fmt(revenueOf(order))}</p>
+                      {revenueOf(order) !== order.total && (
+                        <p className="text-[10px] text-gray-400 whitespace-nowrap">
+                          <span className="line-through">{fmt(order.total)}</span>
+                          {order.status === "CANCELLED" ? " · cancelled" : order.status === "REFUNDED" ? " · refunded" : ` · ${fmt(order.returnedTotal ?? 0)} refunded`}
+                        </p>
+                      )}
                     </td>
                     <td className="px-5 py-4 text-right">
                       <p className={`text-sm font-bold ${commAmt < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmt(commAmt)}</p>
