@@ -44,7 +44,8 @@ export async function orderCommissions(userId: string, role: PayoutRole, orders:
     else if (gone)                    c = paid > 0
                                         ? { amount: r2(paid + pending), label: pending < 0 ? "Paid, taken back from the next payout" : "Paid", tone: "paid" }
                                         : { amount: 0, label: o.status === "REFUNDED" ? "Refunded" : "Cancelled", tone: "rejected" };
-    else if (o.review === "AWAITING") c = { amount: net, label: "Awaiting approval", tone: "awaiting" };
+    // Not approved yet, so not in `net` (wallet money): what it will be once approved
+    else if (o.review === "AWAITING") c = { amount: r2(Math.max(0, o.amount - (o.clawback ?? 0))), label: "Awaiting approval", tone: "awaiting" };
     else if (review > 0)              c = { amount: net, label: "Old balance, under review", tone: "review" };
     else if (pending > 0 && paid > 0) c = { amount: net, label: `Part paid · rest in ${periodLabel(month)}`, tone: "pending" };
     else if (pending > 0)             c = { amount: net, label: `To be paid · ${periodLabel(month)}`, tone: "pending" };
