@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db/prisma";
 import { sendMail } from "@/lib/email/mailer";
-import { orderRefundEmail } from "@/lib/email/templates";
+import { orderRefundEmail, orderPageLink } from "@/lib/email/templates";
 import { reconcileOrderCommission } from "@/lib/commission/lines";
 import { addOwedToUser } from "@/lib/commission/adjustments";
 import { addWooOrderNote, getWooRefund, REFUND_ID_KEY, updateWooOrder, type WooOrderDetail } from "@/lib/woo/orders";
@@ -48,7 +48,7 @@ const ORDER_SELECT = {
   stripePaymentIntentId: true,
   customerEmail: true, customerPhone: true, shippingRate: true, paymentMethod: true, createdAt: true,
   billingAddress: true, shippingAddress: true, notes: true,
-  couponCode: true, discountAmount: true,
+  couponCode: true, discountAmount: true, placedBySalesRep: true,
   salesRep:  { select: { email: true } },
   physician: { select: { email: true, firstName: true } },
 } satisfies Prisma.OrderSelect;
@@ -210,36 +210,51 @@ async function record(order: RefundOrder, p: Plan, opts: {
 
 async function refundEmail(order: RefundOrder, p: Plan, amount: number, reason: string) {
   const items = order.items as unknown as OrderItem[];
-  const to = order.customerEmail ?? order.physician?.email ?? "";
-  if (!to) return;
-  try {
-    const { subject, html } = orderRefundEmail({
-      orderNumber:     order.orderNumber,
-      orderDate:       order.createdAt,
-      refundAmount:    amount || p.eventTotal,
-      partial:         !p.isFull,
-      reason:          reason.trim() || null,
-      note:            reason.trim() || null,
-      items: p.lines.map((l) => ({
-        title: items[l.index].title, variantSize: items[l.index].variantSize, quantity: l.returnedQty,
-        unitPrice: items[l.index].unitPrice, lineTotal: round2(items[l.index].unitPrice * l.returnedQty),
-      })),
-      subtotal:        order.subtotal,
-      shippingCost:    order.shippingRate ?? 0,
-      couponCode:      order.couponCode ?? null,
-      discountAmount:  order.discountAmount ?? 0,
-      paymentMethod:   order.paymentMethod ?? null,
-      billingAddress:  order.billingAddress ?? null,
-      shippingAddress: order.shippingAddress ?? null,
-      contactEmail:    order.customerEmail ?? null,
-      contactPhone:    order.customerPhone ?? null,
-    });
-    const toPatient = !!order.customerEmail;
-    const cc  = [...new Set([toPatient ? null : order.physician?.email, toPatient ? null : order.salesRep?.email].filter((e): e is string => !!e && e !== to))];
-    const bcc = toPatient && order.physician?.email ? [order.physician.email] : [];
-    await sendMail({ to, cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined, subject, html, type: "Order Refund", relatedId: order.orderNumber });
-  } catch (e) {
-    console.error("[refunds] refund email failed:", e);
+  // As the order confirmation: the patient's email, and a copy (with a View
+  // Order button) to whoever entered the order: the rep for a rep's order,
+  // otherwise the doctor (their own order, or one the admin placed for them).
+  const patient = order.customerEmail?.trim() || null;
+  const byRep   = order.placedBySalesRep && !!order.salesRep?.email;
+  const placer  = byRep ? order.salesRep!.email : order.physician?.email ?? null;
+  const placerRole: "SALES_REP" | "PHYSICIAN" = byRep ? "SALES_REP" : "PHYSICIAN";
+  if (!patient && !placer) return;
+  const data = {
+    orderNumber:     order.orderNumber,
+    orderDate:       order.createdAt,
+    refundAmount:    amount || p.eventTotal,
+    partial:         !p.isFull,
+    reason:          reason.trim() || null,
+    note:            reason.trim() || null,
+    items: p.lines.map((l) => ({
+      title: items[l.index].title, variantSize: items[l.index].variantSize, quantity: l.returnedQty,
+      unitPrice: items[l.index].unitPrice, lineTotal: round2(items[l.index].unitPrice * l.returnedQty),
+    })),
+    subtotal:        order.subtotal,
+    shippingCost:    order.shippingRate ?? 0,
+    couponCode:      order.couponCode ?? null,
+    discountAmount:  order.discountAmount ?? 0,
+    paymentMethod:   order.paymentMethod ?? null,
+    billingAddress:  order.billingAddress ?? null,
+    shippingAddress: order.shippingAddress ?? null,
+    contactEmail:    order.customerEmail ?? null,
+    contactPhone:    order.customerPhone ?? null,
+  };
+  // Each email on its own: one failing must not stop the other
+  if (patient) {
+    try {
+      const { subject, html } = orderRefundEmail(data);
+      await sendMail({ to: patient, subject, html, type: "Order Refund", relatedId: order.orderNumber });
+    } catch (e) {
+      console.error("[refunds] refund email failed:", e);
+    }
+  }
+  if (placer && placer.toLowerCase() !== patient?.toLowerCase()) {
+    try {
+      const { subject, html } = orderRefundEmail({ ...data, viewOrderLink: orderPageLink(placerRole, order.orderNumber) });
+      await sendMail({ to: placer, subject, html, type: "Order Refund", relatedId: order.orderNumber });
+    } catch (e) {
+      console.error("[refunds] refund copy email failed:", e);
+    }
   }
 }
 

@@ -1167,6 +1167,8 @@ export function orderRefundEmail(opts: {
   shippingAddress?: string | null;
   contactEmail?:    string | null;
   contactPhone?:    string | null;
+  /** The rep's / doctor's copy: a View Order button to the order in their account */
+  viewOrderLink?:   string | null;
 }) {
   const heading = `${opts.partial ? "Order Partially Refunded" : "Order Refunded"}: ${opts.orderNumber}`;
   const subject = heading;
@@ -1266,6 +1268,8 @@ export function orderRefundEmail(opts: {
       <p style="margin:0 0 4px;font-size:10px;font-weight:700;color:${C.navy};text-transform:uppercase;letter-spacing:0.08em;">Note</p>
       <p style="margin:0;font-size:13px;color:${C.textSoft};line-height:1.6;white-space:pre-wrap;">${opts.note}</p>
     </div>` : ""}
+
+    ${opts.viewOrderLink ? btn(opts.viewOrderLink, "View Order") : ""}
 
     <p style="margin:0;font-size:13px;color:${C.muted};line-height:1.6;">
       We hope to see you again soon.
