@@ -54,7 +54,7 @@ export function SiteFooter() {
               <p className="text-white/40 uppercase tracking-widest text-[11px] font-medium">Company</p>
               <ul className="mt-4 space-y-3">
                 <li><Link href="/contact" className="hover:text-white transition-colors">Contact</Link></li>
-                {/* <li><a href="#" className="hover:text-white transition-colors">Privacy</a></li> */}
+                <li><Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
                 <li><Link href="/terms" className="hover:text-white transition-colors">Terms</Link></li>
               </ul>
             </div>
