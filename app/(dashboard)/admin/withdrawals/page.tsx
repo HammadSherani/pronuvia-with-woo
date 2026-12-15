@@ -1,4 +1,5 @@
 import { requireAdmin }     from "@/lib/auth/dal";
+import { isApproved } from "@/lib/orders/commission-review";
 import { markAdminNavSeen } from "@/lib/admin/nav-badges";
 import { prisma }           from "@/lib/db/prisma";
 import { PageHeader }       from "@/components/admin/page-header";
@@ -42,7 +43,7 @@ export default async function CommissionPayoutPage() {
     prisma.withdrawRequest.findMany({
       where:   { status: "REJECTED" },
       orderBy: { createdAt: "desc" },
-      select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, periodKey: true, periodFromKey: true, restoredAt: true },
+      select:  { id: true, userId: true, userRole: true, amount: true, note: true, adminNote: true, createdAt: true, snapshotAt: true, periodKey: true, periodFromKey: true, restoredAt: true },
     }),
     // Sales rep commissions awaiting the admin's review (WP order page), any month
     prisma.order.findMany({
@@ -217,6 +218,28 @@ export default async function CommissionPayoutPage() {
         where: { payoutId: { in: rejectedWithdrawals.map((r) => r.id) }, status: "CANCELLED", amount: { gt: 0 } },
       })).map((g) => g.payoutId)
     : []);
+  // What Restore would put back now (lib/commission/payout.ts restorePayout): the
+  // payout's lines still there, order commission only while it is still payable.
+  // Not the amount saved when it was rejected: lines can be deleted since.
+  const cancelledLines = rejectedWithdrawals.length
+    ? await prisma.commissionLine.findMany({
+        where:  { payoutId: { in: rejectedWithdrawals.map((r) => r.id) }, status: "CANCELLED" },
+        select: { payoutId: true, kind: true, orderId: true, amount: true, userRole: true },
+      })
+    : [];
+  const lineOrders = new Map((await prisma.order.findMany({
+    where:  { id: { in: [...new Set(cancelledLines.map((l) => l.orderId).filter((x): x is string => !!x))] } },
+    select: { id: true, status: true, physicianCommissionReview: true, salesRepCommissionReview: true },
+  })).map((o) => [o.id, o]));
+  const restoreAmount = new Map<string, number>();
+  for (const l of cancelledLines) {
+    if (l.kind === "ORDER" && l.orderId) {
+      const o = lineOrders.get(l.orderId);
+      const review = l.userRole === "PHYSICIAN" ? o?.physicianCommissionReview : o?.salesRepCommissionReview;
+      if (!o || o.status === "REFUNDED" || o.status === "CANCELLED" || !isApproved(review)) continue;
+    }
+    restoreAmount.set(l.payoutId!, Math.round(((restoreAmount.get(l.payoutId!) ?? 0) + l.amount) * 100) / 100);
+  }
   const rejected = rejectedWithdrawals.flatMap((r) => {
     const user = r.userRole === "PHYSICIAN" ? docMap.get(r.userId) : repMap.get(r.userId);
     if (!user) return [];
@@ -224,6 +247,8 @@ export default async function CommissionPayoutPage() {
       id: r.id, userId: r.userId, userRole: r.userRole as "PHYSICIAN" | "SALES_REP",
       amount: r.amount, note: r.note, adminNote: r.adminNote, createdAt: r.createdAt.toISOString(), periodKey: r.periodKey, periodFromKey: r.periodFromKey,
       restoredAt: r.restoredAt?.toISOString() ?? null, restorable: !r.restoredAt && restorable.has(r.id),
+      // Set when it was rejected; older rows fall back to the request date
+      rejectedAt: (r.snapshotAt ?? r.createdAt).toISOString(), restoreAmount: restoreAmount.get(r.id) ?? 0,
       user: user as UserInfo,
     }];
   });

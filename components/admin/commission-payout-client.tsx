@@ -2,6 +2,7 @@
 
 import { bankDetailsComplete, bankDetailsPartial } from "@/lib/bank/labels";
 import { useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -67,6 +68,10 @@ export type RejectedRow = {
   restoredAt?: string | null;
   /** Still holds unpaid commission that Restore can put back */
   restorable?: boolean;
+  /** When it was rejected */
+  rejectedAt?: string;
+  /** What Restore would put back now (lines deleted since its rejection are not in it) */
+  restoreAmount?: number;
   user:      UserInfo;
 };
 
@@ -364,13 +369,15 @@ function RestoreButton({ row }: { row: RejectedRow }) {
         className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors">
         Restore
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      {/* Outside the table (a portal), so the table's styles do not reach the dialog */}
+      {open && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 whitespace-normal text-left">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
             <h3 className="text-base font-bold text-gray-800 mb-1">Restore Payout</h3>
-            <p className="text-sm text-gray-500 mb-5">
-              Put the {fmt(row.amount)} commission of this rejected payout for {row.user.firstName} {row.user.lastName} back into Commission Payout?
-              It goes into their next payout. Order commission is worked out from each order as it is now (a commission rejected on the WooCommerce order since stays $0).
+            <p className="text-sm text-gray-500 mb-5 break-words">
+              Put {fmt(row.restoreAmount ?? row.amount)} of commission for {row.user.firstName} {row.user.lastName} back into Commission Payout?
+              {(row.restoreAmount ?? row.amount) !== row.amount && <> (It was {fmt(row.amount)} when rejected; what changed since is taken into account.)</>}
+              {" "}It goes into their next payout. Order commission is worked out from each order as it is now (a commission rejected on the WooCommerce order since stays $0).
             </p>
             <div className="flex gap-3">
               <button type="button" onClick={() => setOpen(false)} disabled={busy}
@@ -383,7 +390,8 @@ function RestoreButton({ row }: { row: RejectedRow }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
@@ -1088,7 +1096,7 @@ export function CommissionPayoutClient({ pending: initialPending, rejected: allR
                     <td className="px-4 py-3 text-xs text-gray-600 font-medium">{parsePeriod(r.note, r.createdAt, r.periodKey, r.periodFromKey)}</td>
                     <td className="px-4 py-3 text-sm font-bold text-gray-700">{fmt(r.amount)}</td>
                     <td className="px-4 py-3 text-xs text-gray-400">
-                      {formatDate(r.createdAt, { year: "2-digit" })}
+                      {formatDate(r.rejectedAt ?? r.createdAt, { year: "2-digit" })}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 italic truncate" title={r.adminNote ?? ""}>
                       {r.adminNote ?? <span className="text-gray-300 not-italic">—</span>}
