@@ -91,7 +91,9 @@ export default async function SalesWithdrawalsPage({
           </div>
         ) : (
           <>
-            <table className="w-full text-sm table-fixed">
+            {/* A phone scrolls the table sideways rather than squeezing its columns */}
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm table-fixed">
               <colgroup>
                 <col className="w-[14%]" />
                 <col className="w-[15%]" />
@@ -146,6 +148,7 @@ export default async function SalesWithdrawalsPage({
                 ))}
               </tbody>
             </table>
+            </div>
             <Suspense>
               <Pagination total={total} page={page} pageSize={pageSize} />
             </Suspense>
