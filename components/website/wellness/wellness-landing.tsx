@@ -282,7 +282,7 @@ export async function WellnessLanding() {
               <p className="foot-tag">A liquid ionic-calcium delivery system. Antiorbital Ionic Calcium (AIC) — available through healthcare practitioners.</p>
             </div>
             <div><h4>Explore</h4><ul>{NAV.map((n) => <li key={n.href}><a href={n.href}>{n.label}</a></li>)}</ul></div>
-            <div><h4>Company</h4><ul><li><Link href="/contact">Contact</Link></li><li><Link href="/terms">Terms</Link></li></ul></div>
+            <div><h4>Company</h4><ul><li><Link href="/contact">Contact</Link></li><li><Link href="/privacy-policy">Privacy Policy</Link></li><li><Link href="/terms">Terms</Link></li></ul></div>
             <div><h4>Practitioners</h4><ul><li><Link href="/account">Sign up</Link></li><li><Link href="/login">Partner Login</Link></li></ul></div>
           </div>
           <p className="disclaimer">* Disclaimer — These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease. Pronuvia products are dietary supplements and are not a substitute for professional medical advice, diagnosis, or treatment. Always consult a qualified healthcare practitioner before beginning any supplement. Individual experiences vary.</p>
