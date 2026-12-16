@@ -133,10 +133,10 @@ export default async function SalesRepViewPage({ params }: Props) {
       {/* Downline physicians */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
         <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
-          <h2 className="text-sm font-semibold text-gray-700">Downline Physicians</h2>
+          <h2 className="text-sm font-semibold text-gray-700">Downline Practitioners</h2>
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-400">
-              {rep.physicians.length} physician{rep.physicians.length !== 1 ? "s" : ""}
+              {rep.physicians.length} practitioner{rep.physicians.length !== 1 ? "s" : ""}
             </span>
             <span className="text-xs text-gray-300">·</span>
             <span className="text-xs text-gray-400">

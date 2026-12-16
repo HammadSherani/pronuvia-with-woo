@@ -14,7 +14,7 @@ export default async function AdminDownloadsPage() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-gray-800">Catalog Management</h1>
         <p className="text-sm text-gray-500 mt-0.5">
-          Upload PDFs for sales representatives and physicians to download.
+          Upload PDFs for sales representatives and practitioners to download.
           Deleting a file removes access for everyone.
         </p>
       </div>
@@ -76,7 +76,7 @@ export default async function AdminDownloadsPage() {
                   <DeleteButton
                     action={deleteDocument.bind(null, doc.id)}
                     modalTitle="Delete this document?"
-                    modalDescription={`"${doc.fileName}" will be permanently removed and will no longer be available to sales reps or physicians.`}
+                    modalDescription={`"${doc.fileName}" will be permanently removed and will no longer be available to sales reps or practitioners.`}
                   />
                 </div>
               </li>

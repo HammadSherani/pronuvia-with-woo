@@ -61,7 +61,7 @@ export async function adminSendResetLink(
       where:  { id: userId },
       select: { firstName: true, email: true },
     });
-    if (!p) return { message: "Physician not found." };
+    if (!p) return { message: "Practitioner not found." };
     await prisma.partneringPhysician.update({
       where: { id: userId },
       data:  { passwordResetToken: token, passwordResetExpiry: expiry },

@@ -2,7 +2,7 @@ import { SiteHeaderWrapper as SiteHeader } from "@/components/website/site-heade
 import { SiteFooter }            from "@/components/website/site-footer";
 import { PhysicianRegisterForm } from "@/components/website/physician-register-form";
 
-export const metadata = { title: "Join Our Partnering Physician Program – Pronuvia" };
+export const metadata = { title: "Join Our Partnering Practitioner Program – Pronuvia" };
 
 export default function PartneringPhysicianPage() {
   return (
@@ -14,13 +14,13 @@ export default function PartneringPhysicianPage() {
           {/* Header */}
           <div className="text-center mb-10">
             <p className="text-xs font-semibold tracking-[0.3em] text-[#3DBFA4] uppercase mb-3">
-              Physician Program
+              Practitioner Program
             </p>
             <h1
               className="text-4xl lg:text-5xl font-normal text-gray-900 mb-4"
               style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
             >
-              Join Our Partnering Physician Program
+              Join Our Partnering Practitioner Program
             </h1>
             <p className="text-sm text-gray-500 max-w-lg mx-auto leading-relaxed">
               Complete the registration form below. Our team will review your application

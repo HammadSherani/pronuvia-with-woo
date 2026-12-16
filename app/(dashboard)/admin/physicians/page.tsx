@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
 import { PhysiciansPageClient } from "@/components/admin/physicians-page-client";
 
-export const metadata = { title: "Physicians – Pronuvia Admin" };
+export const metadata = { title: "Practitioners – Pronuvia Admin" };
 
 export default async function PhysiciansPage() {
   await requireAdmin();

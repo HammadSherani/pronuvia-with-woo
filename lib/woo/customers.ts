@@ -104,7 +104,7 @@ async function loadProfile(role: CustomerRole, id: string): Promise<UserProfile 
     billing: address, shipping: address,
     wooCustomerId: p.wooCustomerId ?? null,
     eligible:   p.isApproved === ApprovalStatus.APPROVED,
-    skipReason: p.isApproved === ApprovalStatus.APPROVED ? undefined : `physician is ${p.isApproved}`,
+    skipReason: p.isApproved === ApprovalStatus.APPROVED ? undefined : `practitioner is ${p.isApproved}`,
   };
 }
 

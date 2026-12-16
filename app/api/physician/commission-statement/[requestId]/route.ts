@@ -47,7 +47,7 @@ export async function GET(
 
   const pdfBuf = await generateCommissionStatementPdf({
     recipientName:   `${physician.firstName} ${physician.lastName}`,
-    role:            "Partnering Physician",
+    role:            "Partnering Practitioner",
     period,
     orders: orders.map((o) => ({
       orderNumber: o.orderNumber,

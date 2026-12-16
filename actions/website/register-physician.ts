@@ -157,7 +157,7 @@ export async function registerPhysician(
     where: { license: validated.data.license },
   });
   if (licenseExists) {
-    return { errors: { license: ["This license number is already registered with another physician."] }, values: strValues };
+    return { errors: { license: ["This license number is already registered with another practitioner."] }, values: strValues };
   }
 
   // Password is set directly from the form so the physician can log in with
@@ -208,7 +208,7 @@ export async function registerPhysician(
       nameOfPractice: d.nameOfPractice, license: d.license, fieldsOfSpeciality,
       address: [d.addressOne, d.addressTwo, [d.city, d.state, d.zipCode].filter(Boolean).join(", "), d.country].filter(Boolean).join(", "),
     });
-    await sendMail({ to: APPLICATIONS_TO, subject, html, type: "New Physician Application", relatedId: createdId });
+    await sendMail({ to: APPLICATIONS_TO, subject, html, type: "New Practitioner Application", relatedId: createdId });
   } catch (err) {
     console.error("[email] new application notice FAILED:", err);
   }

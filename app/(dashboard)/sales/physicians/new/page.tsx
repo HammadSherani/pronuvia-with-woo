@@ -3,7 +3,7 @@ import { requireSalesRep } from "@/lib/auth/dal";
 import { salesRepAddPhysician } from "@/actions/sales-rep/add-physician";
 import { PhysicianForm } from "@/components/admin/physician-form";
 
-export const metadata = { title: "Add Physician – Pronuvia" };
+export const metadata = { title: "Add Practitioner – Pronuvia" };
 
 export default async function SalesRepNewPhysicianPage() {
   await requireSalesRep();
@@ -17,12 +17,12 @@ export default async function SalesRepNewPhysicianPage() {
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        Back to Physicians
+        Back to Practitioners
       </Link>
 
       <div className="flex items-start gap-3 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Add Partnering Physician</h1>
+          <h1 className="text-xl font-bold text-gray-800">Add Partnering Practitioner</h1>
           <p className="text-sm text-gray-500 mt-0.5">
             Your request will be sent to admin for approval.
           </p>

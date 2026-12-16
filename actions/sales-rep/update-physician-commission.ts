@@ -7,5 +7,5 @@ export async function updatePhysicianCommission(
   _commission: number,
 ): Promise<{ success: boolean; message: string }> {
   await requireSalesRep();
-  return { success: false, message: "Only admin can set physician commission." };
+  return { success: false, message: "Only admin can set practitioner commission." };
 }

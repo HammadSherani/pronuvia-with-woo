@@ -36,7 +36,7 @@ export function PhysicianApprovalActions({
     startTransition(async () => {
       const res = await rejectPhysician(physicianId);
       if (res?.success) {
-        toast.success("Physician rejected");
+        toast.success("Practitioner rejected");
         setShowReject(false);
         router.refresh();
       } else {
@@ -83,7 +83,7 @@ export function PhysicianApprovalActions({
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800">Approve this physician?</p>
+                <p className="font-semibold text-gray-800">Approve this practitioner?</p>
                 <p className="text-xs text-gray-500 mt-0.5">{physicianName} will be approved and sent a setup email.</p>
               </div>
             </div>
@@ -118,7 +118,7 @@ export function PhysicianApprovalActions({
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800">Reject this physician?</p>
+                <p className="font-semibold text-gray-800">Reject this practitioner?</p>
                 <p className="text-xs text-gray-500 mt-0.5">{physicianName} will be marked as rejected.</p>
               </div>
             </div>

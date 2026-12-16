@@ -87,7 +87,7 @@ export async function sendPayoutApprovalEmail(
     const [pdfBuffer, { subject, html }] = await Promise.all([
       generateCommissionStatementPdf({
         recipientName: `${user.firstName} ${user.lastName}`,
-        role: isPhysician ? "Partnering Physician" : "Medical Representative",
+        role: isPhysician ? "Partnering Practitioner" : "Medical Representative",
         period,
         orders: pdfOrders,
         totalAmount: request.amount,

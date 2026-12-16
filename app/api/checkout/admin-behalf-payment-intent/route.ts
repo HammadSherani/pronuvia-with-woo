@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const physicianId = (body as { physicianId?: unknown } | null)?.physicianId;
   if (typeof physicianId !== "string" || !physicianId) {
-    return NextResponse.json({ error: "Physician ID required" }, { status: 400 });
+    return NextResponse.json({ error: "Practitioner ID required" }, { status: 400 });
   }
 
   // The order is the physician's, so physician-only coupons apply

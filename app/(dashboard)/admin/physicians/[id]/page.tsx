@@ -27,6 +27,9 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+// Who added the account, in words (not the role code)
+const ADDED_BY: Record<string, string> = { ADMIN: "Admin", SALES_REP: "Medical Rep", PHYSICIAN: "Practitioner" };
+
 const statusBadge: Record<ApprovalStatus, { label: string; cls: string }> = {
   APPROVED: { label: "Approved", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   PENDING:  { label: "Pending",  cls: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -51,7 +54,7 @@ export default async function PhysicianViewPage({ params }: Props) {
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
-          Back to Physicians
+          Back to Practitioners
         </Link>
         <div className="flex items-center gap-2">
           {p.isApproved === ApprovalStatus.PENDING && (
@@ -190,7 +193,7 @@ export default async function PhysicianViewPage({ params }: Props) {
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
         <h2 className="text-sm font-semibold text-gray-700 mb-4 pb-3 border-b border-gray-100">Account Details</h2>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-          <InfoRow label="Added By"    value={p.addedByRole} />
+          <InfoRow label="Added By"    value={ADDED_BY[p.addedByRole] ?? p.addedByRole} />
           <InfoRow label="Member Since" value={formatDateLong(p.createdAt)} />
           <InfoRow label="Last Updated" value={formatDateLong(p.updatedAt)} />
         </dl>

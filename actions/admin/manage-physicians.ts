@@ -93,7 +93,7 @@ export async function adminCreatePhysician(
     where: { email: validated.data.email },
   });
   if (exists) {
-    return { errors: { email: ["A physician with this email already exists."] }, values: strValues };
+    return { errors: { email: ["A practitioner with this email already exists."] }, values: strValues };
   }
   // A WP account with this email that no current Pronuvia user has (e.g. left
   // by a deleted user) blocks the new account
@@ -111,7 +111,7 @@ export async function adminCreatePhysician(
       where: { license: validated.data.license },
     });
     if (licenseExists) {
-      return { errors: { license: ["This license number is already registered with another physician."] }, values: strValues };
+      return { errors: { license: ["This license number is already registered with another practitioner."] }, values: strValues };
     }
   }
 
@@ -157,7 +157,7 @@ export async function adminCreatePhysician(
   } catch (err) {
     const field = duplicateKeyField(err);
     if (field === "loginId") return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
-    if (field === "email")   return { errors: { email: ["A physician with this email already exists."] }, values: strValues };
+    if (field === "email")   return { errors: { email: ["A practitioner with this email already exists."] }, values: strValues };
     throw err;
   }
 
@@ -221,8 +221,8 @@ export async function adminCreatePhysician(
   return {
     success: true,
     message: isApproved === ApprovalStatus.APPROVED
-      ? "Physician created and approved. Password setup email sent."
-      : "Physician created and placed in pending approval.",
+      ? "Practitioner created and approved. Password setup email sent."
+      : "Practitioner created and placed in pending approval.",
   };
 }
 
@@ -281,7 +281,7 @@ export async function updatePhysician(
 
   const physician = await prisma.partneringPhysician.findUnique({ where: { id } });
   if (!physician) {
-    return { message: "Physician not found." };
+    return { message: "Practitioner not found." };
   }
 
   // Same rules as sign-up and the doctor's Edit Profile (a website kept as it was is not checked again)
@@ -299,7 +299,7 @@ export async function updatePhysician(
       where: { license: validated.data.license, NOT: { id } },
     });
     if (licenseExists) {
-      return { errors: { license: ["This license number is already registered with another physician."] } };
+      return { errors: { license: ["This license number is already registered with another practitioner."] } };
     }
   }
 
@@ -337,7 +337,7 @@ export async function updatePhysician(
   revalidatePath("/admin/approvals");
   revalidatePath(`/admin/approvals/${id}`);
   revalidatePath(`/admin/approvals/${id}/edit`);
-  return { success: true, message: "Physician updated successfully." };
+  return { success: true, message: "Practitioner updated successfully." };
 }
 
 export async function updateUplineCommission(
@@ -351,7 +351,7 @@ export async function updateUplineCommission(
   }
 
   const physician = await prisma.partneringPhysician.findUnique({ where: { id: physicianId } });
-  if (!physician) return { message: "Physician not found." };
+  if (!physician) return { message: "Practitioner not found." };
 
   await prisma.partneringPhysician.update({
     where: { id: physicianId },
@@ -374,7 +374,7 @@ export async function updateDoctorCommission(
   }
 
   const physician = await prisma.partneringPhysician.findUnique({ where: { id: physicianId } });
-  if (!physician) return { message: "Physician not found." };
+  if (!physician) return { message: "Practitioner not found." };
 
   await prisma.partneringPhysician.update({
     where: { id: physicianId },
@@ -391,14 +391,14 @@ export async function deletePhysician(id: string): Promise<PhysicianActionState>
 
   const physician = await prisma.partneringPhysician.findUnique({ where: { id } });
   if (!physician) {
-    return { message: "Physician not found." };
+    return { message: "Practitioner not found." };
   }
 
   // Their WP customer account goes too (before, while we still know it)
   const wp = await deleteWooCustomerOf("PHYSICIAN", id);
   await prisma.partneringPhysician.delete({ where: { id } });
   revalidatePath("/admin/physicians");
-  return { success: true, message: `Physician deleted.${deleteWooCustomerNote(wp)}` };
+  return { success: true, message: `Practitioner deleted.${deleteWooCustomerNote(wp)}` };
 }
 
 export async function getPhysicianById(id: string) {

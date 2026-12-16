@@ -57,11 +57,11 @@ export async function approvePhysician(id: string): Promise<ApprovalActionState>
     include: { salesRep: { select: { email: true } } },
   });
   if (!physician) {
-    return { message: "Physician not found." };
+    return { message: "Practitioner not found." };
   }
 
   if (physician.isApproved !== ApprovalStatus.PENDING) {
-    return { message: "Physician is not in a pending state." };
+    return { message: "Practitioner is not in a pending state." };
   }
 
   const { token, expiry } = generateResetToken();
@@ -123,7 +123,7 @@ export async function approvePhysician(id: string): Promise<ApprovalActionState>
 
   revalidatePath("/admin/approvals");
   revalidatePath("/admin/physicians");
-  return { success: true, message: "Physician approved successfully." };
+  return { success: true, message: "Practitioner approved successfully." };
 }
 
 export async function rejectPhysician(
@@ -133,11 +133,11 @@ export async function rejectPhysician(
 
   const physician = await prisma.partneringPhysician.findUnique({ where: { id } });
   if (!physician) {
-    return { message: "Physician not found." };
+    return { message: "Practitioner not found." };
   }
 
   if (physician.isApproved !== ApprovalStatus.PENDING) {
-    return { message: "Physician is not in a pending state." };
+    return { message: "Practitioner is not in a pending state." };
   }
 
   await prisma.partneringPhysician.update({
@@ -147,6 +147,6 @@ export async function rejectPhysician(
 
   revalidatePath("/admin/approvals");
   revalidatePath("/admin/physicians");
-  return { success: true, message: "Physician rejected." };
+  return { success: true, message: "Practitioner rejected." };
 }
 

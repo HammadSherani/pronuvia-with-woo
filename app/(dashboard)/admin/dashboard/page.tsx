@@ -92,7 +92,7 @@ export default async function AdminDashboardPage({
       ),
     },
     {
-      label: "Partnering Physicians",
+      label: "Partnering Practitioners",
       value: kpis.physiciansCount.toLocaleString(),
       change: null as number | null,
       href: "/admin/physicians",
@@ -309,7 +309,7 @@ export default async function AdminDashboardPage({
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-gray-700 truncate">{p.name}</p>
-                      <p className="text-[11px] text-gray-400">New physician sign-up</p>
+                      <p className="text-[11px] text-gray-400">New practitioner sign-up</p>
                       <p className="text-[10px] text-gray-300 mt-0.5">
                         {formatDateTime(p.createdAt, { year: undefined })}
                       </p>
@@ -326,7 +326,7 @@ export default async function AdminDashboardPage({
             </div>
             <div className="px-5 py-3 border-t border-gray-100">
               <Link href="/admin/physicians" className="text-xs font-semibold text-[#3DBFA4] hover:underline">
-                View all physicians →
+                View all practitioners →
               </Link>
             </div>
           </div>
@@ -337,7 +337,7 @@ export default async function AdminDashboardPage({
             <div className="space-y-1">
               {[
                 { label: "Manage Orders",     href: "/admin/orders",      color: "#3DBFA4" },
-                { label: "Manage Physicians", href: "/admin/physicians",  color: "#8b5cf6" },
+                { label: "Manage Practitioners", href: "/admin/physicians",  color: "#8b5cf6" },
                 { label: "Manage Medical Reps", href: "/admin/sales-reps",  color: "#f59e0b" },
                 { label: "Withdrawals",       href: "/admin/withdrawals", color: "#5BB8D4" },
                 { label: "Products",          href: "/admin/products",    color: "#10b981" },
