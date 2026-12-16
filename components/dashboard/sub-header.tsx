@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { logout } from "@/actions/auth/logout";
 import type { Role } from "@/generated/prisma/enums";
@@ -51,10 +52,16 @@ export function SubHeader({ role }: { role: Role }) {
   const pathname = usePathname();
   const items = buildSubNav(role);
   const { totalItems } = useCart();
+  // On a phone the tabs can be wider than the screen: keep the open one in view
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = bar.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && bar.current && bar.current.scrollWidth > bar.current.clientWidth) el.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   return (
-    <nav className="bg-white border-b border-gray-200 sticky top-[70px] z-30 overflow-x-auto">
-      <div className="max-w-7xl mx-auto px-6 h-11 flex items-center gap-8 min-w-max mx-auto">
+    <nav ref={bar} className="bg-white border-b border-gray-200 sticky top-[70px] z-30 overflow-x-auto">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-11 flex items-center gap-4 sm:gap-8 min-w-max">
         {items.map((item) => {
           if (item.action) {
             return (
@@ -72,6 +79,7 @@ export function SubHeader({ role }: { role: Role }) {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={`relative inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                 isActive
                   ? "text-gray-900 border-b-2 border-gray-900 pb-0.5"

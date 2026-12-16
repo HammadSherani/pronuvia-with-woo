@@ -102,7 +102,7 @@ export default async function SalesOrdersPage({
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-5 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 mb-6">
         {[
           { label: "Total Orders",    value: String(total),        color: "#3DBFA4" },
           { label: "Total Order Amount", value: fmt(totalSpent),      color: "#5BB8D4" },

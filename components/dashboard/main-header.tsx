@@ -117,7 +117,8 @@ function buildNav(role: Role): NavItem[] {
   ];
 }
 
-function DropdownMenu({ item }: { item: NavItem & { children: NavChild[] } }) {
+/** phoneLinks: shown at the top of the menu on phones only (they do not fit in the header there) */
+function DropdownMenu({ item, phoneLinks = [] }: { item: NavItem & { children: NavChild[] }; phoneLinks?: { label: string; href: string }[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -136,7 +137,7 @@ function DropdownMenu({ item }: { item: NavItem & { children: NavChild[] } }) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1 text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors cursor-pointer"
+        className="flex items-center gap-1 text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
       >
         {item.label}
         <AnyNavDot hrefs={item.children.map((c) => c.href)} className="ml-0.5" />
@@ -158,7 +159,18 @@ function DropdownMenu({ item }: { item: NavItem & { children: NavChild[] } }) {
       </button>
 
       {open && (
-        <div className="absolute top-full -left-20 mt-2 min-w-[180px] bg-white border border-gray-100 rounded-lg shadow-lg py-1 z-50">
+        <div className="absolute top-full right-0 sm:right-auto sm:-left-20 mt-2 min-w-[180px] bg-white border border-gray-100 rounded-lg shadow-lg py-1 z-50">
+          {phoneLinks.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={() => setOpen(false)}
+              className="sm:hidden flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-[#6b7280] hover:bg-gray-50 hover:text-[#374151] transition-colors"
+            >
+              {l.label}
+            </Link>
+          ))}
+          {phoneLinks.length > 0 && <div className="sm:hidden my-1 border-t border-gray-100" />}
           {item.children.map((child) =>
             child.action ? (
               <button
@@ -192,23 +204,27 @@ function DropdownMenu({ item }: { item: NavItem & { children: NavChild[] } }) {
 
 export function MainHeader({ role }: { role: Role }) {
   const navItems = buildNav(role);
+  // Doctor / rep on a phone: the plain links (Website, Contact Us) move into
+  // the My Account menu, so the header stays on one line
+  const phoneLinks = role === "ADMIN" ? [] : navItems.flatMap((i) => (i.children ? [] : [{ label: i.label, href: i.href }]));
 
   return (
     <header className="bg-white border-b border-gray-100 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-6 h-[70px] flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[70px] flex items-center justify-between gap-4">
         <PronuviaLogoDark />
-        <nav className="flex items-center gap-6 flex-wrap">
+        <nav className={`flex items-center gap-4 sm:gap-6 ${role === "ADMIN" ? "flex-wrap" : ""}`}>
           {navItems.map((item) =>
             item.children ? (
                 <DropdownMenu
                   key={item.label}
                   item={item as NavItem & { children: NavChild[] }}
+                  phoneLinks={item.label === "My Account" ? phoneLinks : []}
                 />
             ) : (
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex items-center gap-1.5 text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors whitespace-nowrap"
+                className={`${phoneLinks.length ? "hidden sm:inline-flex" : "inline-flex"} items-center gap-1.5 text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors whitespace-nowrap`}
               >
                 {item.label}
                 <NavDot href={item.href} />

@@ -164,7 +164,8 @@ function ProductCard({ product, basePath }: { product: Product; basePath: string
           <p className="text-sm font-bold text-gray-800">
             {variants.length > 1 ? formatCurrency(unitPrice) : priceLabel}
           </p>
-          <div className="flex items-center gap-2">
+          {/* A narrow card (phone): the button goes under the quantity, full width */}
+          <div className="flex flex-wrap items-center gap-2">
             {/* Quantity stepper */}
             <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden shrink-0">
               <button
@@ -189,7 +190,7 @@ function ProductCard({ product, basePath }: { product: Product; basePath: string
               type="button"
               onClick={!inCart ? handleAddToCart : undefined}
               disabled={!isReady || !selectedAvailable}
-              className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+              className={`flex-1 min-w-[104px] whitespace-nowrap flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
                 !isReady || !selectedAvailable
                   ? "bg-gray-100 text-gray-300 cursor-not-allowed"
                   : inCart || pulse
@@ -295,7 +296,7 @@ export function ShopProducts({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
           {filtered.map((product) => (
             <ProductCard key={product.id} product={product} basePath={basePath} />
           ))}
