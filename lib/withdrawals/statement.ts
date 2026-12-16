@@ -8,6 +8,10 @@ export type PayoutStatementOrder = {
   amount: number;
   rate: number;
   description?: string | null;
+  /** What the row is: a commission, a deduction (taken back after a payout), an adjustment */
+  kind?: "ORDER" | "DEDUCTION" | "ADJUSTMENT" | "OLD_SITE";
+  /** The admin changed this commission from the standard rate (WP order page) */
+  modified?: boolean;
   // Fully refunded / cancelled in the payout's month: listed at $0, not paid
   excluded?: "Refunded" | "Cancelled" | "Rejected" | null;
 };
@@ -40,6 +44,20 @@ const LINE_LABEL: Record<string, string> = {
 };
 
 /**
+ * Orders whose commission (for this role) the admin changed on the WP order
+ * page: a review that set a new amount. Their statement rows show "Modified"
+ * instead of the standard rate.
+ */
+async function modifiedOrderIds(orderIds: string[], userRole: Role): Promise<Set<string>> {
+  if (!orderIds.length) return new Set();
+  const events = await prisma.commissionEvent.findMany({
+    where:  { orderId: { in: orderIds }, userRole, action: { in: ["MODIFIED", "APPROVED", "PENDING"] }, previousAmount: { not: null } },
+    select: { orderId: true, amount: true, previousAmount: true },
+  });
+  return new Set(events.filter((e) => Math.abs(e.amount - (e.previousAmount ?? e.amount)) > 0.004).map((e) => e.orderId));
+}
+
+/**
  * A payout made from commission lines: exactly its lines, each with its order
  * (deductions and adjustments as their own rows). Null when the request has
  * no lines (a payout from before the lines, or imported from the old site).
@@ -54,16 +72,24 @@ async function lineStatementOrders(requestId: string, userRole: Role): Promise<P
   const ids = [...new Set(lines.map((l) => l.orderId).filter((x): x is string => !!x))];
   const orders = new Map((await prisma.order.findMany({
     where:  { id: { in: ids } },
-    select: { id: true, createdAt: true, physicianCommissionRate: true, salesRepCommissionRate: true },
+    select: { id: true, createdAt: true, status: true, physicianCommissionRate: true, salesRepCommissionRate: true },
   })).map((o) => [o.id, o]));
+  const modified = await modifiedOrderIds(ids, userRole);
   return lines.map((l) => {
     const o = l.orderId ? orders.get(l.orderId) : undefined;
+    const kind = l.kind as PayoutStatementOrder["kind"];
+    // A deduction's note repeats the order number: the row says it already
+    const description = kind === "ORDER" ? null
+      : kind === "DEDUCTION" ? (o?.status === "CANCELLED" ? "Taken back (cancellation after payout)" : "Taken back (refund after payout)")
+      : `${LINE_LABEL[l.kind]}${l.note ? ` · ${l.note}` : ""}`;
     return {
       orderNumber: l.orderNumber ?? "—",
       createdAt:   o?.createdAt ?? l.createdAt,
       amount:      Math.round(l.amount * 100) / 100,
       rate:        o ? (userRole === "PHYSICIAN" ? o.physicianCommissionRate : o.salesRepCommissionRate) : 0,
-      description: l.kind === "ORDER" ? null : `${LINE_LABEL[l.kind]}${l.note ? ` · ${l.note}` : ""}`,
+      description,
+      kind,
+      modified:    (kind === "ORDER" || kind === "OLD_SITE") && !!l.orderId && modified.has(l.orderId),
     };
   }).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
@@ -182,6 +208,7 @@ async function paidStatementOrders({
     orderLedger.set(entry.orderId, current);
   }
 
+  const modified = await modifiedOrderIds(orderIds, userRole);
   const statementOrders = orders.flatMap((order) => {
     const ledgerEntry = orderLedger.get(order.id);
     return ledgerEntry && ledgerEntry.amount > 0
@@ -193,6 +220,8 @@ async function paidStatementOrders({
         ? order.physicianCommissionRate
         : order.salesRepCommissionRate,
       description: ledgerEntry.description,
+      kind: "ORDER" as const,
+      modified: modified.has(order.id),
     }]
       : [];
   });
@@ -205,6 +234,7 @@ async function paidStatementOrders({
       amount: Number((entry.type === "CREDIT" ? entry.amount : -entry.amount).toFixed(2)),
       rate: 0,
       description: entry.description,
+      kind: "ADJUSTMENT" as const,
     }))
     .filter((entry) => entry.amount !== 0);
 
@@ -219,6 +249,7 @@ async function paidStatementOrders({
       createdAt: { gt: after, lt: requestCreatedAt },
     },
     select: {
+      id: true,
       orderNumber: true,
       createdAt: true,
       salesRepCommissionAmount: true,
@@ -233,6 +264,7 @@ async function paidStatementOrders({
     orderBy: { createdAt: "asc" },
   });
 
+  const legacyModified = await modifiedOrderIds(legacyOrders.map((o) => o.id), userRole);
   // What was paid: the commission less what refunds took back (nothing for
   // a rejected one, listed at $0 by unpaidPeriodOrders)
   const legacyStatementOrders = legacyOrders.filter((order) =>
@@ -246,8 +278,22 @@ async function paidStatementOrders({
     rate: userRole === "PHYSICIAN"
       ? order.physicianCommissionRate
       : order.salesRepCommissionRate,
+    kind: "ORDER" as const,
+    modified: legacyModified.has(order.id),
   }));
 
   return [...legacyStatementOrders, ...adjustments]
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+/**
+ * What a statement holds, for the payout email and the admin page: the
+ * commission orders paid (each order once) and the deductions, counted apart
+ * so a deduction is not called an order.
+ */
+export function statementCounts(rows: PayoutStatementOrder[]): { orders: number; deductions: number } {
+  const orders = new Set(rows
+    .filter((r) => r.kind !== "DEDUCTION" && r.kind !== "ADJUSTMENT" && r.orderNumber !== "Wallet adjustment" && !r.excluded && r.amount > 0)
+    .map((r) => r.orderNumber));
+  return { orders: orders.size, deductions: rows.filter((r) => r.kind === "DEDUCTION").length };
 }

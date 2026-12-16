@@ -9,6 +9,8 @@ export interface CommissionOrder {
   amount:      number;
   rate:        number;
   description?: string | null;
+  kind?:       "ORDER" | "DEDUCTION" | "ADJUSTMENT" | "OLD_SITE";
+  modified?:   boolean;          // commission changed by the admin: "Modified", not the rate
   excluded?:   string | null;   // "Refunded" / "Cancelled": listed at $0
 }
 
@@ -111,7 +113,18 @@ export async function generateCommissionStatementPdf(opts: {
     for (let i = 0; i < opts.orders.length; i++) {
       const o       = opts.orders[i];
       const rowBg   = i % 2 === 0 ? "#ffffff" : lt;
-      const rowH    = 18;
+      // A deduction / adjustment says what it is (on the order's row, no rate)
+      const special = o.kind === "DEDUCTION" || o.kind === "ADJUSTMENT";
+      const orderLabel = o.orderNumber === "Wallet adjustment"
+        ? (o.description?.toLowerCase().startsWith("withdrawal approved by admin")
+          ? "Paid Commission"
+          : o.description || o.orderNumber)
+        : o.excluded ? `#${o.orderNumber} · ${o.excluded}`
+        : special && o.description ? (o.orderNumber && o.orderNumber !== "—" ? `#${o.orderNumber} · ${o.description}` : o.description)
+        : `#${o.orderNumber}`;
+      const labelOpts = { width: 165 };
+      const rowH    = Math.max(18, Math.ceil(doc.heightOfString(orderLabel, labelOpts)) + 8);
+      const rateLabel = special || o.orderNumber === "Wallet adjustment" ? "—" : o.modified ? "Modified" : `${o.rate}%`;
 
       // check for page overflow
       if (y + rowH > doc.page.height - 80) {
@@ -121,22 +134,13 @@ export async function generateCommissionStatementPdf(opts: {
 
       doc.rect(50, y, W, rowH).fillColor(rowBg).fill();
       doc.fillColor("#111827");
-      const orderLabel = o.orderNumber === "Wallet adjustment"
-        ? (o.description?.toLowerCase().startsWith("withdrawal approved by admin")
-          ? "Paid Commission"
-          : o.description || o.orderNumber)
-        : o.excluded ? `#${o.orderNumber} · ${o.excluded}` : `#${o.orderNumber}`;
-      doc.text(orderLabel, col.num, y + 4, {
-        lineBreak: false,
-        width: 160,
-        ellipsis: true,
-      });
+      doc.text(orderLabel, col.num, y + 4, labelOpts);
       doc.text(
         formatDate(o.createdAt),
         col.date, y + 4, { lineBreak: false }
       );
       doc.fillColor(teal);
-      doc.text(`${o.rate}%`, col.rate, y + 4, { lineBreak: false });
+      doc.text(rateLabel, col.rate, y + 4, { lineBreak: false });
       doc.fillColor(o.excluded ? "#9ca3af" : "#047857");
       doc.text(formatMoney(o.amount), col.amt, y + 4, { lineBreak: false });
       y += rowH;

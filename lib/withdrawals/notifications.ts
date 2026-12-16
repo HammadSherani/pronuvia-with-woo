@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { sendMail } from "@/lib/email/mailer";
 import { commissionPayoutEmail } from "@/lib/email/templates";
 import { generateCommissionStatementPdf } from "@/lib/pdf/commission-statement";
-import { getPayoutStatementOrders } from "@/lib/withdrawals/statement";
+import { getPayoutStatementOrders, statementCounts } from "@/lib/withdrawals/statement";
 import { parsePayoutPeriod } from "@/lib/withdrawals/monthly";
 import type { Role } from "@/generated/prisma/enums";
 
@@ -81,6 +81,8 @@ export async function sendPayoutApprovalEmail(
       amount: order.amount,
       rate: order.rate,
       description: order.description,
+      kind: order.kind,
+      modified: order.modified,
       excluded: order.excluded,
     }));
 
@@ -98,7 +100,8 @@ export async function sendPayoutApprovalEmail(
         firstName: user.firstName,
         amount: request.amount,
         period,
-        orderCount: orders.length,
+        orderCount: statementCounts(orders).orders,
+        deductionCount: statementCounts(orders).deductions,
       })),
     ]);
 

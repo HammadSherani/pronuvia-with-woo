@@ -6,7 +6,7 @@ import { WithdrawalDetailActions } from "@/components/admin/withdrawal-detail-ac
 import { payoutsLockedFor } from "@/lib/withdrawals/lock";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { formatDate, formatMonthYear } from "@/lib/utils/timezone";
-import { getPayoutStatementOrders } from "@/lib/withdrawals/statement";
+import { getPayoutStatementOrders, statementCounts } from "@/lib/withdrawals/statement";
 import { periodKeyOf } from "@/lib/commission/lines";
 import { payoutPeriodLabel, deductionBreakdown } from "@/lib/commission/period-label";
 import { adminOrderHref } from "@/lib/woo/admin-links";
@@ -110,7 +110,7 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
       const o = byNumber.get(st.orderNumber);
       if (!o) return [];
       const full = isRep ? o.salesRepCommissionAmount : o.physicianCommissionAmount;
-      return [{ ...o, createdAt: st.createdAt, commission: st.amount, rate: st.rate, fullCommission: full, excluded: st.excluded ?? null }];
+      return [{ ...o, createdAt: st.createdAt, commission: st.amount, rate: st.rate, fullCommission: full, excluded: st.excluded ?? null, deduction: st.kind === "DEDUCTION" ? st.description ?? "Taken back (refund after payout)" : null, modified: !!st.modified }];
     })
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   // Wallet adjustments made by the admin in the same payout
@@ -120,7 +120,8 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
   // After refunds, as on the Doctor / Rep Summary: refunded or cancelled orders count nothing
   const revenueOf = (o: { status: string; total: number; returnedTotal: number | null }) =>
     o.status === "REFUNDED" || o.status === "CANCELLED" ? 0 : Math.max(0, o.total - (o.returnedTotal ?? 0));
-  const totalRevenue = orders.reduce((s, o) => s + revenueOf(o), 0);
+  // A deduction's order was paid (and counted) in an earlier payout
+  const totalRevenue = orders.filter((o) => !o.deduction).reduce((s, o) => s + revenueOf(o), 0);
   // As on the payout list: no Approve without complete bank details (the approval refuses it too)
   const bank = bankDetailsComplete(user) ? "ok" : bankDetailsPartial(user) ? "partial" : "none";
 
@@ -204,7 +205,10 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
       <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4">
           <p className="text-xs text-gray-400 mb-1">Commission Orders</p>
-          <p className="text-xl font-bold text-gray-800">{orders.length}</p>
+          <p className="text-xl font-bold text-gray-800">{statementCounts(statement).orders}</p>
+          {statementCounts(statement).deductions > 0 && (
+            <p className="text-[10px] text-red-500">+ {statementCounts(statement).deductions} deduction{statementCounts(statement).deductions !== 1 ? "s" : ""}</p>
+          )}
         </div>
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4">
           <p className="text-xs text-gray-400 mb-1">Total Revenue</p>
@@ -277,19 +281,19 @@ export default async function WithdrawalOrdersPage({ params }: Props) {
                     </td>
                     <td className="px-5 py-4 text-right">
                       <p className={`text-sm font-bold ${commAmt < 0 ? "text-red-600" : "text-emerald-600"}`}>{fmt(commAmt)}</p>
-                      {commAmt < 0 && (
-                        <p className="text-[10px] text-red-500">Deduction · taken back (refund / cancellation after payout)</p>
+                      {order.deduction && (
+                        <p className="text-[10px] text-red-500">Deduction · {order.deduction}</p>
                       )}
                       {order.excluded && (
                         <p className="text-[10px] font-semibold text-red-500">{order.excluded} · not included</p>
                       )}
-                      {commAmt >= 0 && order.fullCommission - commAmt > 0.004 && (
+                      {!order.deduction && order.fullCommission - commAmt > 0.004 && (
                         <p className="text-[10px] text-orange-500">
                           <span className="line-through text-gray-400 mr-1">{fmt(order.fullCommission)}</span>
                           −{fmt(order.fullCommission - commAmt)} refunded
                         </p>
                       )}
-                      <p className="text-[10px] text-gray-400">{commRate}%</p>
+                      {!order.deduction && <p className="text-[10px] text-gray-400">{order.modified ? "Modified" : `${commRate}%`}</p>}
                     </td>
                     <td className="px-5 py-4 text-right">
                       <a
