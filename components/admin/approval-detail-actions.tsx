@@ -20,7 +20,7 @@ export function ApprovalDetailActions({ id, name }: Props) {
     startTransition(async () => {
       const res = await approvePhysician(id);
       if (res?.success) {
-        toast.success("Physician approved successfully");
+        toast.success("Practitioner approved successfully");
         router.push("/admin/approvals");
       } else {
         toast.error(res?.message ?? "Failed to approve");
@@ -32,7 +32,7 @@ export function ApprovalDetailActions({ id, name }: Props) {
     startTransition(async () => {
       const res = await rejectPhysician(id);
       if (res?.success) {
-        toast.success("Physician rejected");
+        toast.success("Practitioner rejected");
         router.push("/admin/approvals");
       } else {
         toast.error(res?.message ?? "Failed to reject");
@@ -75,7 +75,7 @@ export function ApprovalDetailActions({ id, name }: Props) {
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800">Approve this physician?</p>
+                <p className="font-semibold text-gray-800">Approve this practitioner?</p>
                 <p className="text-xs text-gray-500 mt-0.5">{name} will be approved and sent a setup email.</p>
               </div>
             </div>
@@ -110,7 +110,7 @@ export function ApprovalDetailActions({ id, name }: Props) {
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800">Reject this physician?</p>
+                <p className="font-semibold text-gray-800">Reject this practitioner?</p>
                 <p className="text-xs text-gray-500 mt-0.5">{name} will be marked as rejected.</p>
               </div>
             </div>

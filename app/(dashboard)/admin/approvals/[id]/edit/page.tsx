@@ -5,7 +5,7 @@ import { getPhysicianById, updatePhysician } from "@/actions/admin/manage-physic
 import { listSalesReps } from "@/actions/admin/manage-sales-reps";
 import { PhysicianForm } from "@/components/admin/physician-form";
 
-export const metadata = { title: "Edit Pending Physician – Pronuvia Admin" };
+export const metadata = { title: "Edit Pending Practitioner – Pronuvia Admin" };
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -36,7 +36,7 @@ export default async function EditPendingPhysicianPage({ params }: Props) {
       <div className="flex items-center gap-3 mb-6">
         <div>
           <h1 className="text-xl font-bold text-gray-800">
-            Edit Physician — {p.firstName} {p.lastName}
+            Edit Practitioner — {p.firstName} {p.lastName}
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
             Changes will be saved. The application will remain pending until approved.

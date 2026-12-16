@@ -234,7 +234,7 @@ export function PhysicianRegisterForm() {
 
       {/* License + Website */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Doctor's License Number" error={e.license?.[0]}>
+        <Field label="Practitioner License No." error={e.license?.[0]}>
           <input required name="license" placeholder="LIC-000000" defaultValue={state?.values?.license} className={e.license ? inpErr : inp} />
         </Field>
         <Field label="Website" req={false} error={web.error}>

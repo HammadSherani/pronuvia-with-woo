@@ -41,6 +41,9 @@ function match(text: string, q: string) {
   return text.toLowerCase().includes(q.toLowerCase());
 }
 
+// Who added the account, in words (not the role code)
+const ADDED_BY: Record<string, string> = { ADMIN: "Admin", SALES_REP: "Medical Rep", PHYSICIAN: "Practitioner" };
+
 function exportToExcel(physicians: Physician[]) {
   const rows = physicians.map((p) => ({
     "First Name":               p.firstName,
@@ -73,11 +76,11 @@ function exportToExcel(physicians: Physician[]) {
     "Commission to Pay ($)":    p.walletBalance,
     "Total Orders":             p.ordersCount,
     "Sign-up Date":             formatDate(p.createdAt),
-    "Added By":                 p.addedByRole,
+    "Added By":                 ADDED_BY[p.addedByRole] ?? p.addedByRole,
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Physicians");
+  XLSX.utils.book_append_sheet(wb, ws, "Practitioners");
   XLSX.writeFile(wb, `physicians-${toDateInputValue(new Date())}.xlsx`);
 }
 
@@ -154,7 +157,7 @@ function DoctorTableRow({ p }: { p: Physician }) {
           <Link href={`/admin/physicians/${p.id}/edit`} className="text-xs font-medium text-[#5BB8D4] hover:text-[#3a9db8]">Edit</Link>
           <DeleteButton
             action={deletePhysician.bind(null, p.id)}
-            modalTitle="Delete this physician?"
+            modalTitle="Delete this practitioner?"
             modalDescription={` ${p.firstName} ${p.lastName}'s account will be permanently removed.`}
           />
         </div>
@@ -223,7 +226,7 @@ export function PhysiciansPageClient({
       {/* ── Header ── */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Partnering Physicians</h1>
+          <h1 className="text-xl font-bold text-gray-800">Partnering Practitioners</h1>
           <p className="text-sm text-gray-500 mt-0.5">
             Manage doctors, downline structure, and commission rates ({total} total)
           </p>
@@ -246,7 +249,7 @@ export function PhysiciansPageClient({
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
-            Add Physician
+            Add Practitioner
           </Link>
         </div>
       </div>
@@ -323,11 +326,11 @@ export function PhysiciansPageClient({
           {filteredPhysicians.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center">
               <p className="text-sm font-medium text-gray-400">
-                {isFiltering ? "No doctors match the current filter" : "No physicians yet"}
+                {isFiltering ? "No doctors match the current filter" : "No practitioners yet"}
               </p>
               {!isFiltering && (
                 <Link href="/admin/physicians/new" className="mt-2 text-sm text-[#3DBFA4] hover:underline font-medium">
-                  Add your first physician
+                  Add your first practitioner
                 </Link>
               )}
             </div>

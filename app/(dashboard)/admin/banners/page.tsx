@@ -33,7 +33,7 @@ export default async function BannersPage({
     <div>
       <PageHeader
         title="Promotional Banners"
-        description={`Add banners that appear on sales rep and physician dashboards (${total} total)`}
+        description={`Add banners that appear on sales rep and practitioner dashboards (${total} total)`}
         actionLabel="Add Banner"
         actionHref="/admin/banners/new"
       />

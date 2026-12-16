@@ -96,7 +96,7 @@ export async function updatePhysicianProfile(
       where: { license: validated.data.license, NOT: { id: session.userId } },
     });
     if (licenseExists) {
-      return { errors: { license: ["This license number is already registered with another physician."] } };
+      return { errors: { license: ["This license number is already registered with another practitioner."] } };
     }
   }
 

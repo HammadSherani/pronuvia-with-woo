@@ -7,7 +7,7 @@ import { parsePagination } from "@/lib/pagination";
 import { Suspense } from "react";
 import { formatDate } from "@/lib/utils/timezone";
 
-export const metadata = { title: "My Physicians – Pronuvia" };
+export const metadata = { title: "My Practitioners – Pronuvia" };
 
 const statusBadge: Record<ApprovalStatus, { label: string; cls: string }> = {
   APPROVED: { label: "Approved", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -49,7 +49,7 @@ export default async function SalesPhysiciansPage({
       {/* Page header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">My Partnering Physicians</h1>
+          <h1 className="text-xl font-bold text-gray-800">My Partnering Practitioners</h1>
           <p className="text-sm text-gray-500 mt-0.5">
             Doctors added under your account ({total} total)
           </p>
@@ -72,7 +72,7 @@ export default async function SalesPhysiciansPage({
             <div className="w-8 h-1 rounded-full bg-gray-900" />
             <div>
               <p className="text-lg font-bold text-gray-800">{total}</p>
-              <p className="text-xs text-gray-500">Total Physicians</p>
+              <p className="text-xs text-gray-500">Total Practitioners</p>
             </div>
           </div>
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3 flex items-center gap-3">
@@ -104,9 +104,9 @@ export default async function SalesPhysiciansPage({
                   d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </div>
-            <p className="text-sm font-semibold text-gray-600 mb-1">No physicians added yet</p>
+            <p className="text-sm font-semibold text-gray-600 mb-1">No practitioners added yet</p>
             <p className="text-xs text-gray-400">
-              Contact your admin to add partnering physicians under your account.
+              Contact your admin to add partnering practitioners under your account.
             </p>
           </div>
         ) : (
@@ -114,7 +114,7 @@ export default async function SalesPhysiciansPage({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/60">
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Physician</th>
+                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Practitioner</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Practice</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Location</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact</th>

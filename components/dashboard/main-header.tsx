@@ -42,7 +42,7 @@ function buildNav(role: Role): NavItem[] {
         label: "Account",
         children: [
           { label: "Medical Representatives", href: "/admin/sales-reps" },
-          { label: "Partnering Physicians", href: "/admin/physicians" },
+          { label: "Partnering Practitioners", href: "/admin/physicians" },
           { label: "Pending Approvals", href: "/admin/approvals" },
         ],
       },

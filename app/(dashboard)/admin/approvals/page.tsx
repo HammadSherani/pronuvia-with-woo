@@ -41,7 +41,7 @@ export default async function ApprovalsPage({
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Pending Approvals</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Physician accounts awaiting review</p>
+          <p className="text-sm text-gray-400 mt-0.5">Practitioner accounts awaiting review</p>
         </div>
         {total > 0 && (
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-sm font-semibold">

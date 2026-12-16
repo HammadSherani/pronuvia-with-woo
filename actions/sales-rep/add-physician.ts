@@ -94,7 +94,7 @@ export async function salesRepAddPhysician(
     where: { email: validated.data.email },
   });
   if (exists) {
-    return { errors: { email: ["A physician with this email already exists."] }, values: strValues };
+    return { errors: { email: ["A practitioner with this email already exists."] }, values: strValues };
   }
   // A WP account with this email that no current Pronuvia user has (e.g. left
   // by a deleted user) blocks the new account
@@ -112,7 +112,7 @@ export async function salesRepAddPhysician(
       where: { license: validated.data.license },
     });
     if (licenseExists) {
-      return { errors: { license: ["This license number is already registered with another physician."] }, values: strValues };
+      return { errors: { license: ["This license number is already registered with another practitioner."] }, values: strValues };
     }
   }
 
@@ -141,7 +141,7 @@ export async function salesRepAddPhysician(
   } catch (err) {
     const field = duplicateKeyField(err);
     if (field === "loginId") return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
-    if (field === "email")   return { errors: { email: ["A physician with this email already exists."] }, values: strValues };
+    if (field === "email")   return { errors: { email: ["A practitioner with this email already exists."] }, values: strValues };
     throw err;
   }
 
@@ -174,7 +174,7 @@ export async function salesRepAddPhysician(
   revalidatePath("/admin/approvals");
   return {
     success: true,
-    message: "Physician submitted for admin approval.",
+    message: "Practitioner submitted for admin approval.",
   };
 }
 

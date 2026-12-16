@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { ApprovalDetailActions } from "@/components/admin/approval-detail-actions";
 import { formatDateLong } from "@/lib/utils/timezone";
 
-export const metadata = { title: "Review Physician – Pronuvia Admin" };
+export const metadata = { title: "Review Practitioner – Pronuvia Admin" };
 
 type Props = { params: Promise<{ id: string }> };
 

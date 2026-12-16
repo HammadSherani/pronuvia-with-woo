@@ -30,7 +30,7 @@ function buildSubNav(role: Role): SubNavItem[] {
   if (role === "SALES_REP") {
     return [
       { label: "Dashboard",            href: "/sales/dashboard" },
-      { label: "Partnering Physicians", href: "/sales/physicians" },
+      { label: "Partnering Practitioners", href: "/sales/physicians" },
       { label: "Shop",      href: "/sales/shop" },
       { label: "Orders",    href: "/sales/orders" },
       { label: "Commission",    href: "/sales/wallet" },

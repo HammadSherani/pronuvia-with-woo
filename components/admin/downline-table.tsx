@@ -96,7 +96,7 @@ export function DownlineTable({ doctors }: { doctors: Doctor[] }) {
               d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0" />
           </svg>
         </div>
-        <p className="text-sm text-gray-400">No physicians assigned yet</p>
+        <p className="text-sm text-gray-400">No practitioners assigned yet</p>
       </div>
     );
   }
@@ -106,7 +106,7 @@ export function DownlineTable({ doctors }: { doctors: Doctor[] }) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-gray-100">
-            <th className="pb-3 text-left text-xs font-medium text-gray-400 pr-4">Physician</th>
+            <th className="pb-3 text-left text-xs font-medium text-gray-400 pr-4">Practitioner</th>
             <th className="pb-3 text-left text-xs font-medium text-gray-400 pr-4">Practice</th>
             <th className="pb-3 text-left text-xs font-medium text-gray-400 pr-4">
               <span className="inline-flex items-center gap-1">

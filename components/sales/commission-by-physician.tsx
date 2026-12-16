@@ -23,15 +23,15 @@ export async function CommissionByPhysician({ salesRepId, sp }: {
     { label: "Commission in period", value: money(totalCommission), color: "#8b5cf6", sub: "Approved, as Commission Earned" },
     { label: "Orders",               value: String(totalOrders),     color: "#3DBFA4" },
     { label: "Order amount",         value: money(totalAmount),      color: "#5BB8D4" },
-    { label: "Top physician",        value: top ? top.name : "—",    color: "#d97706", sub: top ? money(top.commission) : "No commission yet" },
+    { label: "Top practitioner",        value: top ? top.name : "—",    color: "#d97706", sub: top ? money(top.commission) : "No commission yet" },
   ];
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
         <div>
-          <h3 className="text-sm font-bold text-gray-800">Commission by Physician</h3>
-          <p className="text-xs text-gray-400 mt-0.5">Your commission from each physician&apos;s orders</p>
+          <h3 className="text-sm font-bold text-gray-800">Commission by Practitioner</h3>
+          <p className="text-xs text-gray-400 mt-0.5">Your commission from each practitioner&apos;s orders</p>
         </div>
         <Suspense>
           <OrdersDateFilter range={dr.range} from={dr.from} to={dr.to}
@@ -52,13 +52,13 @@ export async function CommissionByPhysician({ salesRepId, sp }: {
       </div>
 
       {rows.length === 0 ? (
-        <p className="px-6 py-12 text-center text-sm text-gray-400">No physicians yet.</p>
+        <p className="px-6 py-12 text-center text-sm text-gray-400">No practitioners yet.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/60">
-                {["#", "Physician", "Orders", "Order amount", "Your commission"].map((h, i) => (
+                {["#", "Practitioner", "Orders", "Order amount", "Your commission"].map((h, i) => (
                   <th key={h} className={`px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide ${i >= 2 ? "text-right" : "text-left"}`}>{h}</th>
                 ))}
               </tr>

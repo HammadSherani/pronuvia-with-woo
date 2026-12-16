@@ -53,7 +53,7 @@ export default async function SalesDashboardPage({
 
   const kpiCards = [
     {
-      label: "My Physicians",
+      label: "My Practitioners",
       value: totalPhysicians.toString(),
       sub: "Total registered",
       href: "/sales/physicians",
@@ -180,9 +180,9 @@ export default async function SalesDashboardPage({
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-amber-800">
-                  {pendingPhysicians} physician approval{pendingPhysicians > 1 ? "s" : ""} pending
+                  {pendingPhysicians} practitioner approval{pendingPhysicians > 1 ? "s" : ""} pending
                 </p>
-                <p className="text-xs text-amber-600 mt-0.5">These physicians are waiting for admin approval.</p>
+                <p className="text-xs text-amber-600 mt-0.5">These practitioners are waiting for admin approval.</p>
               </div>
               <svg className="w-4 h-4 text-amber-400 group-hover:text-amber-600 transition-colors shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -197,7 +197,7 @@ export default async function SalesDashboardPage({
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <div>
-                <h3 className="text-sm font-bold text-gray-800">My Physicians</h3>
+                <h3 className="text-sm font-bold text-gray-800">My Practitioners</h3>
                 <p className="text-xs text-gray-400 mt-0.5">Recently added</p>
               </div>
               <Link href="/sales/physicians" className="text-xs font-semibold text-[#3DBFA4] hover:underline">
@@ -211,8 +211,8 @@ export default async function SalesDashboardPage({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 </div>
-                <p className="text-sm text-gray-500 font-medium">No physicians yet</p>
-                <p className="text-xs text-gray-400 mt-1">Add your first physician to get started.</p>
+                <p className="text-sm text-gray-500 font-medium">No practitioners yet</p>
+                <p className="text-xs text-gray-400 mt-1">Add your first practitioner to get started.</p>
                 <Link
                   href="/sales/physicians"
                   className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 text-white text-xs font-semibold rounded-xl hover:bg-gray-700 transition-colors"
@@ -220,7 +220,7 @@ export default async function SalesDashboardPage({
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                   </svg>
-                  Add Physician
+                  Add Practitioner
                 </Link>
               </div>
             ) : (

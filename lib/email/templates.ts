@@ -82,7 +82,7 @@ export function passwordSetupEmail(opts: {
   role: "salesRep" | "physician";
 }) {
   const resetLink = `${getAppUrl()}/reset-password/${opts.resetToken}`;
-  const roleLabel = opts.role === "salesRep" ? "Medical Representative" : "Partnering Physician";
+  const roleLabel = opts.role === "salesRep" ? "Medical Representative" : "Partnering Practitioner";
   const subject = "Welcome to Pronuvia — Set Your Password";
   const html = base(`
     <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${C.ink};">
@@ -123,7 +123,7 @@ export function salesRepDoctorApprovedEmail(opts: {
   const subject = `${opts.doctorFirstName} ${opts.doctorLastName} has been approved`;
   const html = base(`
     <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:${C.ink};">
-      Physician Approved
+      Practitioner Approved
     </h1>
     <p style="margin:0 0 20px;font-size:15px;color:${C.textSoft};line-height:1.7;">
       We are glad to inform you that
@@ -154,7 +154,7 @@ export function newPhysicianApplicationEmail(opts: {
 }) {
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const name = `${opts.firstName} ${opts.lastName}`.trim();
-  const subject = `New physician application: ${name}`;
+  const subject = `New practitioner application: ${name}`;
   const row = (label: string, value: string) => value
     ? `<tr>
         <td style="padding:6px 0;font-size:13px;color:${C.muted};white-space:nowrap;vertical-align:top;width:150px;">${label}</td>
@@ -162,7 +162,7 @@ export function newPhysicianApplicationEmail(opts: {
       </tr>`
     : "";
   const html = base(`
-    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${C.ink};">New Physician Application</h1>
+    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${C.ink};">New Practitioner Application</h1>
     <p style="margin:0 0 20px;font-size:14px;color:${C.textSoft};line-height:1.7;">
       <strong style="color:${C.text};">${esc(name)}</strong> applied to the Partner Program on the website.
       The application is pending your approval.
@@ -194,7 +194,7 @@ export function salesRepDoctorSignupEmail(opts: {
   const subject = `${opts.doctorFirstName} ${opts.doctorLastName} has signed up`;
   const html = base(`
     <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;color:${C.ink};">
-      New Physician Sign-Up
+      New Practitioner Sign-Up
     </h1>
     <p style="margin:0 0 20px;font-size:15px;color:${C.textSoft};line-height:1.7;">
       We are glad to inform you that
@@ -239,7 +239,7 @@ export function physicianApprovalEmail(opts: {
   const html = base(`
     <p style="margin:0 0 6px;font-size:15px;color:${C.text};line-height:1.6;">Dear ${opts.firstName} ${opts.lastName},</p>
     <p style="margin:0 0 18px;font-size:14px;color:${C.textSoft};line-height:1.7;">
-      I am Jason from Pronuvia and am glad to welcome you as a participating physician for AIC Therapy.
+      I am Jason from Pronuvia and am glad to welcome you as a participating practitioner for AIC Therapy.
     </p>
     <p style="margin:0 0 24px;font-size:14px;color:${C.textSoft};line-height:1.7;">
       Your application to set up an account with us is now <strong style="color:${C.navy};">approved</strong>. Congratulations.
@@ -277,7 +277,7 @@ export function physicianApprovalEmail(opts: {
     <div style="border:1px solid ${C.border};border-radius:10px;padding:16px 20px;margin-bottom:14px;">
       <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:${C.text};">AIC Therapy Dosing Protocol</p>
       <p style="margin:0;font-size:13px;color:${C.textSoft};line-height:1.65;">
-        The dosage protocol guideline provides participating physicians with suggestions on how Pronuvia's
+        The dosage protocol guideline provides participating practitioners with suggestions on how Pronuvia's
         AIC-applied products can be utilized effectively in treating communicable and degenerative diseases.
         This dosing protocol is only for doctors.
       </p>
@@ -376,7 +376,7 @@ export function physicianApprovalEmail(opts: {
       If you have any questions, please contact us at <strong>800-568-2982</strong> or
       <a href="mailto:${CONTACT_EMAIL}" style="color:${C.teal};">${CONTACT_EMAIL}</a>.
     </p>
-    <p style="margin:0 0 24px;font-size:14px;color:${C.textSoft};line-height:1.7;">Thank you.<br/><br/>Sincerely,<br/><strong style="color:${C.text};">Jason Park</strong><br/>Pronuvia Physician Support</p>
+    <p style="margin:0 0 24px;font-size:14px;color:${C.textSoft};line-height:1.7;">Thank you.<br/><br/>Sincerely,<br/><strong style="color:${C.text};">Jason Park</strong><br/>Pronuvia Practitioner Support</p>
 
     <div style="border-top:1px solid ${C.border};margin-top:24px;padding-top:20px;">
       <p style="margin:0 0 8px;font-size:10px;font-weight:700;color:${C.dimmed};letter-spacing:0.08em;text-transform:uppercase;">Disclaimer</p>
@@ -384,8 +384,8 @@ export function physicianApprovalEmail(opts: {
         Pronuvia thanks participating doctors, clinics, and health care practitioners for making AIC therapy available
         to consenting patients. Please note that Pronuvia hereby makes no medical claims to treat or cure any diseases.
         AIC products are registered as dietary supplements. AIC therapy is a nutritional therapy based on ionic calcium.
-        Utilizing physiological reactions in treating diseases is solely at the discretion of participating physicians.
-        Pronuvia distributes AIC applied products only through licensed physicians, clinics, and health care practitioners.
+        Utilizing physiological reactions in treating diseases is solely at the discretion of participating practitioners.
+        Pronuvia distributes AIC applied products only through licensed practitioners, clinics, and health care practitioners.
         Pronuvia, as a company, does not treat patients directly nor offer any health advice.
       </p>
       <p style="margin:0;font-size:11px;color:${C.dimmed};line-height:1.7;">
@@ -417,7 +417,7 @@ export function salesRepWelcomeEmail(opts: {
     </h1>
     <p style="margin:0 0 24px;font-size:15px;color:${C.muted};line-height:1.6;">
       Your Pronuvia Medical Representative account has been created.
-      You can now log in and start managing your partnering physicians.
+      You can now log in and start managing your partnering practitioners.
     </p>
     ${infoBox(`
       <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:${C.dimmed};text-transform:uppercase;letter-spacing:0.06em;">Your Login Credentials</p>
@@ -450,13 +450,13 @@ export function physicianWelcomeEmail(opts: {
   password: string;
   nameOfPractice?: string | null;
 }) {
-  const subject = "Welcome to Pronuvia — Your Physician Account is Ready";
+  const subject = "Welcome to Pronuvia — Your Practitioner Account is Ready";
   const html = base(`
     <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${C.ink};">
       Welcome, ${opts.firstName} ${opts.lastName}!
     </h1>
     <p style="margin:0 0 24px;font-size:15px;color:${C.muted};line-height:1.6;">
-      Your Pronuvia Partnering Physician account has been created and
+      Your Pronuvia Partnering Practitioner account has been created and
       <strong style="color:${C.navy};">approved</strong>.
       You can log in immediately and start placing orders.
     </p>
@@ -516,7 +516,7 @@ export function salesRepPhysicianAssignedEmail(opts: {
     </p>
 
     ${infoBox(`
-      <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:${C.dimmed};text-transform:uppercase;letter-spacing:0.06em;">Physician Details</p>
+      <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:${C.dimmed};text-transform:uppercase;letter-spacing:0.06em;">Practitioner Details</p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">
         <tr>
           <td style="padding:6px 0;font-size:13px;color:${C.muted};width:130px;">Name</td>
@@ -542,10 +542,10 @@ export function salesRepPhysicianAssignedEmail(opts: {
       </table>
     `)}
 
-    ${btn(`${getAppUrl()}/sales/physicians`, "View My Physicians")}
+    ${btn(`${getAppUrl()}/sales/physicians`, "View My Practitioners")}
 
     <p style="margin:0;font-size:13px;color:${C.dimmed};line-height:1.6;">
-      Any orders placed by this physician will count towards your commission.
+      Any orders placed by this practitioner will count towards your commission.
       Log in to your dashboard to stay updated.
     </p>
   `);
@@ -1586,7 +1586,7 @@ export function commissionPayoutEmail(opts: {
       A detailed commission statement is attached to this email as a PDF. You can download it for your records.
     </p>
     <p style="margin:0;font-size:13px;color:${C.dimmed};line-height:1.6;">
-      If you have any questions about your payout, please contact your administrator.
+      If you have any questions about your payout, please contact info@pronuvia.com.
     </p>
   `);
   return { subject, html };

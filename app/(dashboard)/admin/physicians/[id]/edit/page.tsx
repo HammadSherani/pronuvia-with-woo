@@ -7,7 +7,7 @@ import { adminSetPassword, adminSendResetLink } from "@/actions/admin/reset-pass
 import { PhysicianForm } from "@/components/admin/physician-form";
 import { AdminPasswordReset } from "@/components/admin/admin-password-reset";
 
-export const metadata = { title: "Edit Physician – Pronuvia Admin" };
+export const metadata = { title: "Edit Practitioner – Pronuvia Admin" };
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -32,9 +32,9 @@ export default async function EditPhysicianPage({ params }: Props) {
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        Back to Physicians
+        Back to Practitioners
       </Link>
-      <h1 className="text-xl font-bold text-gray-800 mb-6">Edit Physician</h1>
+      <h1 className="text-xl font-bold text-gray-800 mb-6">Edit Practitioner</h1>
 
       <AdminPasswordReset
         setPasswordAction={boundSetPw}

@@ -118,7 +118,7 @@ function ViewMode({ r, onEdit }: { r: Rep; onEdit: () => void }) {
         {[
           { label: "Commission to Pay",   value: fmt(r.walletBalance), color: "#3DBFA4" },
           { label: "Total Orders",         value: String(r.ordersCount), color: "#5BB8D4" },
-          { label: "Downline Physicians",  value: String(r._count.physicians), color: "#8b5cf6" },
+          { label: "Downline Practitioners",  value: String(r._count.physicians), color: "#8b5cf6" },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
             <div className="w-8 h-1 rounded-full mb-3" style={{ background: color }} />

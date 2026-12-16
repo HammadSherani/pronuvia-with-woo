@@ -68,7 +68,7 @@ export default async function PhysicianOrdersPage({ params }: Props) {
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        Back to Physicians
+        Back to Practitioners
       </Link>
 
       {/* Header */}
@@ -112,7 +112,7 @@ export default async function PhysicianOrdersPage({ params }: Props) {
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         {orders.length === 0 ? (
           <div className="py-16 text-center text-sm text-gray-400">
-            No orders placed by this physician yet.
+            No orders placed by this practitioner yet.
           </div>
         ) : (
           <table className="w-full text-sm">

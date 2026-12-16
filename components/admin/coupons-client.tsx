@@ -41,7 +41,7 @@ export function CouponsClient({ coupons }: Props) {
     c.discountType === "PERCENTAGE" ? `${c.discountValue}% off` : `$${c.discountValue.toFixed(2)} off`;
 
   const applicableLabel = (v: string) =>
-    v === "ALL" ? "Everyone" : v === "SALES_REP" ? "Medical Reps" : "Physicians";
+    v === "ALL" ? "Everyone" : v === "SALES_REP" ? "Medical Reps" : "Practitioners";
 
   return (
       <div className="space-y-6">

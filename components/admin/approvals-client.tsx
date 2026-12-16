@@ -44,7 +44,7 @@ export function ApprovalsClient({ physicians }: { physicians: Physician[] }) {
     startTransition(async () => {
       const res = await rejectPhysician(rejectTarget.id);
       if (res?.success) {
-        toast.success("Physician rejected");
+        toast.success("Practitioner rejected");
         setRejectTarget(null);
       } else {
         toast.error(res?.message ?? "Failed to reject");
@@ -61,7 +61,7 @@ export function ApprovalsClient({ physicians }: { physicians: Physician[] }) {
           </svg>
         </div>
         <p className="text-base font-semibold text-gray-600">All caught up!</p>
-        <p className="text-sm text-gray-400 mt-1">No physician applications pending review.</p>
+        <p className="text-sm text-gray-400 mt-1">No practitioner applications pending review.</p>
       </div>
     );
   }
@@ -72,7 +72,7 @@ export function ApprovalsClient({ physicians }: { physicians: Physician[] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/60">
-              <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Physician</th>
+              <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Practitioner</th>
               <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Login ID</th>
               <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Practice</th>
               <th className="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Medical Rep</th>
@@ -197,7 +197,7 @@ export function ApprovalsClient({ physicians }: { physicians: Physician[] }) {
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800">Approve this physician?</p>
+                <p className="font-semibold text-gray-800">Approve this practitioner?</p>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {approveTarget.firstName} {approveTarget.lastName} will be approved and sent a setup email.
                 </p>
@@ -234,7 +234,7 @@ export function ApprovalsClient({ physicians }: { physicians: Physician[] }) {
                 </svg>
               </div>
               <div>
-                <p className="font-semibold text-gray-800">Reject this physician?</p>
+                <p className="font-semibold text-gray-800">Reject this practitioner?</p>
                 <p className="text-xs text-gray-500 mt-0.5">
                    {rejectTarget.firstName} {rejectTarget.lastName} will be marked as rejected.
                 </p>
