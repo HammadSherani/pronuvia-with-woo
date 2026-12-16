@@ -55,6 +55,8 @@ export async function GET(
       amount:      o.amount,
       rate:        o.rate,
       description: o.description,
+      kind:        o.kind,
+      modified:    o.modified,
       excluded:    o.excluded,
     })),
     totalAmount:     request.amount,

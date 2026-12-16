@@ -1548,6 +1548,8 @@ export function commissionPayoutEmail(opts: {
   amount:     number;
   period:     string;
   orderCount: number;
+  /** Commission taken back after an earlier payout (a refund): listed apart from the orders */
+  deductionCount?: number;
 }) {
   const subject = `Commission Payout Approved – ${opts.period}`;
   const formattedAmount = opts.amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -1565,7 +1567,7 @@ export function commissionPayoutEmail(opts: {
         </tr>
         <tr>
           <td style="padding:5px 0;font-size:13px;color:${C.muted};">Orders</td>
-          <td style="padding:5px 0;font-size:13px;font-weight:600;color:${C.text};">${opts.orderCount} commission order${opts.orderCount !== 1 ? "s" : ""}</td>
+          <td style="padding:5px 0;font-size:13px;font-weight:600;color:${C.text};">${opts.orderCount} commission order${opts.orderCount !== 1 ? "s" : ""}${opts.deductionCount ? `, ${opts.deductionCount} deduction${opts.deductionCount !== 1 ? "s" : ""}` : ""}</td>
         </tr>
         <tr>
           <td style="padding:5px 0;font-size:13px;color:${C.muted};">Payout Amount</td>
