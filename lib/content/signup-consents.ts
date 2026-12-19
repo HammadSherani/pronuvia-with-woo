@@ -1,9 +1,6 @@
 // The three consent checkboxes on the public practitioner sign-up page.
-// Wording, links and notes must match https://login2.pronuvia.com/register/
-// exactly (client's Dec 12 file).
-//
-// TODO(wording): the texts below are placeholders until the exact wording
-// from login2's register page is pasted in. Do not merge with placeholders.
+// Wording copied exactly from https://login2.pronuvia.com/register/
+// (client's Dec 12 file, screenshot of login2's form).
 
 export type ConsentKey = "consentProfessional" | "consentAccountMessages" | "consentMarketing";
 
@@ -14,8 +11,6 @@ export interface SignupConsent {
   required: boolean;
   /** Checkbox label; link parts open in a new tab. */
   label:    ConsentPart[];
-  /** Small note shown under the label, if any. */
-  note?:    string;
   /** Short name for admin pages and exports. */
   adminLabel: string;
 }
@@ -25,24 +20,33 @@ export const SIGNUP_CONSENTS: SignupConsent[] = [
     key: "consentProfessional",
     required: true,
     label: [
-      "[PLACEHOLDER: licensed healthcare professional text] ",
+      "I am a licensed healthcare professional, and I have read and agree to the ",
       { text: "Participating Practitioner Terms and Conditions", href: "/terms" },
+      ".",
     ],
     adminLabel: "Licensed professional + Practitioner Terms",
   },
   {
     key: "consentAccountMessages",
     required: false,
-    label: ["[PLACEHOLDER: account and order messages text]"],
+    label: [
+      "I agree to receive account and order messages from Pronuvia, Inc. by email and text message, including account application updates, order confirmations, shipping updates, appointment reminders and replies to my requests. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help.",
+    ],
     adminLabel: "Account and order messages",
   },
   {
     key: "consentMarketing",
     required: false,
-    label: ["[PLACEHOLDER: marketing messages text]"],
+    label: [
+      "I agree to receive marketing messages from Pronuvia, Inc. by email and text message, including special offers, discounts and new product updates. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help.",
+    ],
     adminLabel: "Marketing messages",
   },
 ];
+
+/** Note shown between the first (required) checkbox and the two optional ones. */
+export const SIGNUP_TERMS_NOTE =
+  "The Participating Practitioner Terms and Conditions include our website Terms and Conditions plus additional terms for registered practitioner accounts.";
 
 /** Links shown under the Submit button. */
 export const SIGNUP_FOOTER_LINKS = [

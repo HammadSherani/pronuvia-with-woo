@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { registerPhysician, type RegisterPhysicianState } from "@/actions/website/register-physician";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
 import { addressLabels } from "@/components/shared/address-fields";
-import { SIGNUP_CONSENTS, SIGNUP_FOOTER_LINKS, REQUIRED_CONSENT_ERROR, type ConsentKey } from "@/lib/content/signup-consents";
+import { SIGNUP_CONSENTS, SIGNUP_FOOTER_LINKS, SIGNUP_TERMS_NOTE, REQUIRED_CONSENT_ERROR, type ConsentKey, type SignupConsent } from "@/lib/content/signup-consents";
 
 const ALL_COUNTRIES = Country.getAllCountries();
 
@@ -128,6 +128,25 @@ export function PhysicianRegisterForm() {
           Registration Submitted!
         </h2>
         <p className="text-gray-500 text-sm leading-relaxed max-w-md mx-auto">{state.message}</p>
+      </div>
+    );
+  }
+
+  function renderConsent(c: SignupConsent) {
+    return (
+      <div key={c.key}>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name={c.key} value="true" required={c.required}
+            checked={consents[c.key]}
+            onChange={(ev) => { const checked = ev.target.checked; setConsents((v) => ({ ...v, [c.key]: checked })); }}
+            className="mt-1 w-4 h-4 shrink-0 accent-[#1b3b6f] cursor-pointer" />
+          <span className={c.required ? "text-[15px] text-gray-700" : "text-sm text-gray-600 leading-relaxed"}>
+            {c.label.map((part, i) => typeof part === "string"
+              ? <span key={i}>{part}</span>
+              : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 underline underline-offset-4">{part.text}</a>)}
+          </span>
+        </label>
+        {e[c.key]?.[0] && <p className="text-xs text-red-500 mt-1 ml-7">{e[c.key][0]}</p>}
       </div>
     );
   }
@@ -383,26 +402,15 @@ export function PhysicianRegisterForm() {
         )}
       </div>
 
-      {/* Consents (same wording as login2's register page) */}
+      {/* Consents: same wording and layout as login2's register page */}
       <div className="space-y-4">
-        {SIGNUP_CONSENTS.map((c) => (
-          <div key={c.key}>
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input type="checkbox" name={c.key} value="true" required={c.required}
-                checked={consents[c.key]}
-                onChange={(ev) => { const checked = ev.target.checked; setConsents((v) => ({ ...v, [c.key]: checked })); }}
-                className="mt-0.5 w-4 h-4 shrink-0 accent-[#1b3b6f] cursor-pointer" />
-              <span className="text-sm text-gray-600">
-                {c.label.map((part, i) => typeof part === "string"
-                  ? <span key={i}>{part}</span>
-                  : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="text-[#1b3b6f] hover:underline">{part.text}</a>)}
-                {c.required && <R />}
-                {c.note && <span className="block text-xs text-gray-400 mt-1">{c.note}</span>}
-              </span>
-            </label>
-            {e[c.key]?.[0] && <p className="text-xs text-red-500 mt-1 ml-7">{e[c.key][0]}</p>}
-          </div>
-        ))}
+        <div className="bg-[#f6f2ea] rounded-2xl px-5 py-4">
+          {SIGNUP_CONSENTS.filter((c) => c.required).map((c) => renderConsent(c))}
+        </div>
+        <p className="text-sm text-gray-500 px-1">{SIGNUP_TERMS_NOTE}</p>
+        <div className="bg-[#f6f2ea] border border-[#e6dfd2] rounded-2xl px-5 py-4 space-y-4">
+          {SIGNUP_CONSENTS.filter((c) => !c.required).map((c) => renderConsent(c))}
+        </div>
       </div>
 
       <button type="submit" disabled={pending || !terms}
