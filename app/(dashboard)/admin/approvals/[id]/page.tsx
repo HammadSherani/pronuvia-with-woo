@@ -3,7 +3,8 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/prisma";
 import { ApprovalDetailActions } from "@/components/admin/approval-detail-actions";
-import { formatDateLong } from "@/lib/utils/timezone";
+import { formatDateLong, formatDateTime } from "@/lib/utils/timezone";
+import { CONSENT_SELECT, consentRows } from "@/lib/content/signup-consents";
 
 export const metadata = { title: "Review Practitioner – Pronuvia Admin" };
 
@@ -37,6 +38,7 @@ export default async function ApprovalDetailPage({ params }: Props) {
       bankName: true, bankAccountNumber: true, bankAccountName: true,
       salesRepNote: true,
       salesRep: { select: { firstName: true, lastName: true, email: true, phone: true } },
+      ...CONSENT_SELECT,
       createdAt: true,
     },
   });
@@ -192,6 +194,14 @@ export default async function ApprovalDetailPage({ params }: Props) {
           </div>
         </div>
       )}
+
+      {/* Sign-up consents (the three checkboxes on the sign-up page) */}
+      <div className={sec}>
+        <p className={head}>Sign-up Consents</p>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+          {consentRows(p, (d) => formatDateTime(d)).map((r) => <InfoRow key={r.label} label={r.label} value={r.value} />)}
+        </div>
+      </div>
 
       {/* Bottom approve/reject */}
       <div className="mt-2 pb-8">

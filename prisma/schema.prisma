@@ -103,6 +103,13 @@ model PartneringPhysician {
   mobilePhone         String?
   officeContactNumber String?
   fax                 String?
+  // Sign-up consents (the three checkboxes on the public sign-up page; wording
+  // in lib/content/signup-consents.ts). null = not asked: doctors who signed up
+  // before these existed, or were added by admin / a Medical Rep.
+  consentProfessional    Boolean?
+  consentAccountMessages Boolean?
+  consentMarketing       Boolean?
+  consentAt              DateTime?
   nameOfPractice      String?
   yearsInPractice     Int?
   credential          String?

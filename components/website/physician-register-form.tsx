@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { registerPhysician, type RegisterPhysicianState } from "@/actions/website/register-physician";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
 import { addressLabels } from "@/components/shared/address-fields";
+import { SIGNUP_CONSENTS, SIGNUP_FOOTER_LINKS, REQUIRED_CONSENT_ERROR, type ConsentKey } from "@/lib/content/signup-consents";
 
 const ALL_COUNTRIES = Country.getAllCountries();
 
@@ -34,9 +35,12 @@ export function PhysicianRegisterForm() {
   const submitKeepingValues = useKeepValuesSubmit(action, handleSubmit);
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [customSpecialty, setCustomSpecialty] = useState("");
-  const [terms, setTerms] = useState(false);
-  console.log("terms", terms);
-  
+  const [consents, setConsents] = useState<Record<ConsentKey, boolean>>({
+    consentProfessional: false, consentAccountMessages: false, consentMarketing: false,
+  });
+  const terms = consents.consentProfessional;
+  const setTerms = (checked: boolean) => setConsents((c) => ({ ...c, consentProfessional: checked }));
+
   const [email, setEmail] = useState(state?.values?.email ?? "");
   const [emailTouched, setEmailTouched] = useState(false);
   const [countryIso, setCountryIso] = useState("US");
@@ -129,11 +133,11 @@ export function PhysicianRegisterForm() {
   }
 
   function handleSubmit(ev: React.FormEvent<HTMLFormElement>) {
-    const submittedTerms = new FormData(ev.currentTarget).get("termsAccepted") === "true";
+    const submittedTerms = new FormData(ev.currentTarget).get("consentProfessional") === "true";
     if (!terms || !submittedTerms) {
       ev.preventDefault();
       setTerms(false);
-      toast.error("You must agree to the Terms and Conditions");
+      toast.error(REQUIRED_CONSENT_ERROR);
     } else if (!password || !confirmPassword) {
       ev.preventDefault();
       setPasswordError(!password ? "Password is required" : "Please confirm your password");
@@ -379,22 +383,41 @@ export function PhysicianRegisterForm() {
         )}
       </div>
 
-      {/* Terms */}
-      <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" name="termsAccepted" value="true" required checked={terms} onChange={(ev) => setTerms(ev.target.checked)}
-          className="mt-0.5 w-4 h-4 accent-[#1b3b6f] cursor-pointer" />
-        <span className="text-sm text-gray-600">
-          I agree to the{" "}
-          <a href="/terms" target="_blank" className="text-[#1b3b6f] hover:underline">Terms and Conditions</a>
-        </span>
-      </label>
-      {e.termsAccepted?.[0] && <p className="text-xs text-red-500 -mt-4">{e.termsAccepted[0]}</p>}
+      {/* Consents (same wording as login2's register page) */}
+      <div className="space-y-4">
+        {SIGNUP_CONSENTS.map((c) => (
+          <div key={c.key}>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" name={c.key} value="true" required={c.required}
+                checked={consents[c.key]}
+                onChange={(ev) => { const checked = ev.target.checked; setConsents((v) => ({ ...v, [c.key]: checked })); }}
+                className="mt-0.5 w-4 h-4 shrink-0 accent-[#1b3b6f] cursor-pointer" />
+              <span className="text-sm text-gray-600">
+                {c.label.map((part, i) => typeof part === "string"
+                  ? <span key={i}>{part}</span>
+                  : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="text-[#1b3b6f] hover:underline">{part.text}</a>)}
+                {c.required && <R />}
+                {c.note && <span className="block text-xs text-gray-400 mt-1">{c.note}</span>}
+              </span>
+            </label>
+            {e[c.key]?.[0] && <p className="text-xs text-red-500 mt-1 ml-7">{e[c.key][0]}</p>}
+          </div>
+        ))}
+      </div>
 
       <button type="submit" disabled={pending || !terms}
         className="w-full py-3 bg-[#1b3b6f] hover:bg-[#162f5c] disabled:bg-gray-400 disabled:opacity-100 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2">
         {pending && <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
         {pending ? "Submitting…" : "Submit Registration"}
       </button>
+      <p className="text-xs text-gray-500 text-center">
+        {SIGNUP_FOOTER_LINKS.map((l, i) => (
+          <span key={l.href + i}>
+            {i > 0 && <span className="mx-2 text-gray-300">|</span>}
+            <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-[#1b3b6f] hover:underline">{l.text}</a>
+          </span>
+        ))}
+      </p>
     </form>
   );
 }
