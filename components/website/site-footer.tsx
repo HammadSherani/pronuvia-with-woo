@@ -16,9 +16,11 @@ function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 }
 
-export function SiteFooter() {
+// "green" = the home page's footer colours, on the sign-up pages
+export function SiteFooter({ variant }: { variant?: "green" } = {}) {
+  const green = variant === "green";
   return (
-    <footer className="bg-ink text-white/75">
+    <footer className={green ? "bg-[#2F4234] text-white/75 rounded-t-[48px]" : "bg-ink text-white/75"}>
       <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10">
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
@@ -41,8 +43,8 @@ export function SiteFooter() {
               <ul className="mt-4 space-y-3">
                 {NAV.map(n => (
                   <li key={n.label}>
-                    <a href={n.href}
-                      onClick={e => { e.preventDefault(); scrollTo(n.href.replace("#", "")); }}
+                    <a href={green ? `/${n.href}` : n.href}
+                      onClick={e => { if (!green) { e.preventDefault(); scrollTo(n.href.replace("#", "")); } }}
                       className="hover:text-white transition-colors">
                       {n.label}
                     </a>
