@@ -129,7 +129,7 @@ export type WooOrderDetail = WooOrder & {
   billing:  WooOrderAddress & { email?: string };
   shipping: WooOrderAddress;
   date_modified_gmt: string;
-  line_items: { id: number; product_id: number; variation_id: number; quantity: number; total: string }[];
+  line_items: { id: number; product_id: number; variation_id: number; quantity: number; total: string; total_tax?: string }[];
   refunds:    { id: number; reason: string; total: string }[];
 };
 
@@ -180,7 +180,10 @@ export type WooRefund = {
   id:         number;
   amount:     string;
   reason:     string;
-  line_items: { product_id: number; variation_id: number; quantity: number; total: string }[];
+  /** The order line each one refunds is in its meta "_refunded_item_id"; quantity is 0 when only an amount was entered */
+  line_items: { product_id: number; variation_id: number; quantity: number; total: string; total_tax?: string; meta_data?: WooMeta[] }[];
+  shipping_lines?: { total: string; total_tax?: string }[];
+  fee_lines?:      { total: string; total_tax?: string }[];
   meta_data:  WooMeta[];
   /** True when the refund went through the order's payment gateway ("Refund … via Stripe"), false for "Refund … manually" */
   refunded_payment?: boolean;

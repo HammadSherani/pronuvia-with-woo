@@ -6,7 +6,7 @@ import { sendMail } from "@/lib/email/mailer";
 import { orderRefundEmail, orderPageLink } from "@/lib/email/templates";
 import { reconcileOrderCommission } from "@/lib/commission/lines";
 import { addOwedToUser } from "@/lib/commission/adjustments";
-import { addWooOrderNote, getWooRefund, REFUND_ID_KEY, updateWooOrder, type WooOrderDetail } from "@/lib/woo/orders";
+import { addWooOrderNote, getWooRefund, REFUND_ID_KEY, updateWooOrder, type WooOrderDetail, type WooRefund } from "@/lib/woo/orders";
 import { commissionNet, CUTS_META_KEY, reviewManaged } from "./commission-review";
 import { recordCommissionEvent } from "./commission-history";
 import { rejectAwaitingCommission } from "./commission-cancel";
@@ -261,6 +261,40 @@ async function refundEmail(order: RefundOrder, p: Plan, amount: number, reason: 
 // ── refunds made in WP admin ──
 
 /**
+ * All products of a Woo order refunded, whatever was kept (the shipping fee).
+ * In WP admin a refund can be entered with a quantity, or with only an amount
+ * (quantity 0): a product counts as refunded when its whole quantity or its
+ * whole amount has been, over all the refunds given. An amount entered without
+ * any product counts towards the products together; refunded shipping and fees
+ * never do.
+ */
+export function allProductsRefunded(orderLines: WooOrderDetail["line_items"], refunds: WooRefund[]): boolean {
+  if (!orderLines.length) return false;
+  const money = (l: { total: string; total_tax?: string }) => Math.abs(Number(l.total)) + Math.abs(Number(l.total_tax ?? 0));
+  const sum   = (ls: { total: string; total_tax?: string }[] = []) => ls.reduce((t, l) => t + money(l), 0);
+
+  const back = new Map<number, { qty: number; amount: number }>();
+  let total = 0;
+  for (const r of refunds) {
+    if (!r.line_items.length) {
+      total += Math.max(0, Math.abs(Number(r.amount)) - sum(r.shipping_lines) - sum(r.fee_lines));
+      continue;
+    }
+    total += sum(r.line_items);
+    for (const l of r.line_items) {
+      const id = Number(l.meta_data?.find((m) => m.key === "_refunded_item_id")?.value);
+      const b  = back.get(id) ?? { qty: 0, amount: 0 };
+      back.set(id, { qty: b.qty + Math.abs(l.quantity), amount: b.amount + money(l) });
+    }
+  }
+  const reached = (amount: number, of: number) => of > 0 && round2(amount) >= round2(of);
+  return reached(total, sum(orderLines)) || orderLines.every((l) => {
+    const b = back.get(l.id);
+    return !!b && (b.qty >= l.quantity || reached(b.amount, money(l)));
+  });
+}
+
+/**
  * Records refunds found on the Woo order that we did not make (WP admin, or
  * Woo's own refund when its status was set to Refunded there).
  */
@@ -272,9 +306,15 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
 
   let recorded = false;
   // Oldest first, so refund numbers follow the order they were made in
-  for (const summary of [...w.refunds].reverse()) {
+  const oldestFirst = [...w.refunds].reverse();
+  const loaded = new Map<number, Promise<WooRefund>>();
+  const load = (id: number) => {
+    if (!loaded.has(id)) loaded.set(id, getWooRefund(w.id, id));
+    return loaded.get(id)!;
+  };
+  for (const [n, summary] of oldestFirst.entries()) {
     if (known.has(summary.id)) continue;
-    const refund = await getWooRefund(w.id, summary.id);
+    const refund = await load(summary.id);
     if (refund.meta_data.some((m) => m.key === REFUND_ID_KEY)) continue;   // one of ours, being saved
 
     const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: ORDER_SELECT });
@@ -305,6 +345,12 @@ export async function importWooRefunds(orderId: string, w: WooOrderDetail): Prom
       // Money only, no items: the commission share follows the amount
       const left = [...remaining.values()].reduce((s, v) => s + v, 0);
       p = left === 0 ? "nothing left" : { lines: [], isFull: false, stored: [], eventTotal: Math.min(amount, order.subtotal) };
+    }
+    // Entered by amount (quantity 0), but with it every product is refunded:
+    // the same as a refund of all that is left
+    if (typeof p !== "string" && !p.isFull
+      && allProductsRefunded(w.line_items, await Promise.all(oldestFirst.slice(0, n + 1).map((r) => load(r.id))))) {
+      p = plan(items, remaining, null);
     }
     if (typeof p === "string") continue;
 
