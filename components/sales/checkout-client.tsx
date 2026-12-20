@@ -19,6 +19,7 @@ import {
 import { stripePromise } from "@/lib/stripe/client";
 import { useCart } from "@/lib/cart/cart-context";
 import { confirmCardOrder } from "@/actions/sales-rep/confirm-card-order";
+import { CheckoutRatesNotice } from "@/components/shared/checkout-rates-notice";
 import { useCheckoutQuote, checkoutSubmission, type CheckoutPayload } from "@/lib/checkout/use-checkout-quote";
 import { AddressFields, EMPTY_ADDRESS, migrateAddressData, serializeAddress } from "@/components/shared/address-fields";
 import type { AddressData } from "@/components/shared/address-fields";
@@ -511,6 +512,7 @@ export function CheckoutClient({
           </p>
 
           {/* Place Order */}
+          <CheckoutRatesNotice quote={quote} />
           <button
             onClick={handlePlaceOrder}
             disabled={isDisabled}

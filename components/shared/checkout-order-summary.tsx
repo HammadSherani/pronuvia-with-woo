@@ -31,6 +31,7 @@ export function CheckoutOrderSummary({ items, quote, shipTo }: Props) {
   const {
     options: shippingOptions, selected: selectedShipping, setSelected: setSelectedShipping,
     loading: loadingShipping, error: shippingError, retry: retryShipping,
+    needs, missing, waiting, retryMissing,
     totals, coupon: appliedCoupon, couponError, couponPending, applyCoupon, removeCoupon,
   } = quote;
   const [couponInput, setCouponInput] = useState("");
@@ -82,8 +83,8 @@ export function CheckoutOrderSummary({ items, quote, shipTo }: Props) {
       {/* Shipping method */}
       <div className="px-4 py-3 border-b border-gray-200 text-sm">
         <p className="font-medium text-gray-700 mb-2">Shipping</p>
-        {!shipTo.country ? (
-          <p className="italic text-xs text-gray-400">Enter address first</p>
+        {needs ? (
+          <p className="italic text-xs text-gray-500">{needs}</p>
         ) : loadingShipping ? (
           <div className="flex items-center gap-2 text-gray-400">
             <span className="w-4 h-4 border-2 border-gray-200 border-t-[#3DBFA4] rounded-full animate-spin" />
@@ -116,6 +117,17 @@ export function CheckoutOrderSummary({ items, quote, shipTo }: Props) {
                   {opt.cost === 0 ? <span className="text-emerald-600">Free</span> : formatCurrency(opt.cost)}
                 </span>
               </label>
+            ))}
+            {missing.length > 0 && (waiting ? (
+              <p role="status" className="flex items-center gap-2 pt-1 text-xs text-gray-500">
+                <span className="w-3.5 h-3.5 border-2 border-gray-200 border-t-[#3DBFA4] rounded-full animate-spin" />
+                Loading {missing.join(" and ")} rates…
+              </p>
+            ) : (
+              <p className="pt-1 text-xs text-amber-700">
+                {missing.join(" and ")} rates are not available right now. You can use an option above, or{" "}
+                <button type="button" onClick={retryMissing} className="font-semibold underline hover:no-underline">try again</button>.
+              </p>
             ))}
           </div>
         )}
@@ -185,7 +197,7 @@ export function CheckoutOrderSummary({ items, quote, shipTo }: Props) {
           {totals ? (
             <span>{formatCurrency(totals.total)}</span>
           ) : (
-            <span className="text-gray-400 italic text-xs font-normal">Calculating…</span>
+            <span className="text-gray-500 italic text-xs font-normal">{loadingShipping ? "Calculating…" : "—"}</span>
           )}
         </div>
       </div>

@@ -11,6 +11,7 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 import { stripePromise } from "@/lib/stripe/client";
 import { useCart } from "@/lib/cart/cart-context";
 import { confirmBehalfCardOrder } from "@/actions/admin/order-behalf";
+import { CheckoutRatesNotice } from "@/components/shared/checkout-rates-notice";
 import { useCheckoutQuote, checkoutSubmission, type CheckoutPayload } from "@/lib/checkout/use-checkout-quote";
 import { AddressFields, EMPTY_ADDRESS, migrateAddressData, serializeAddress } from "@/components/shared/address-fields";
 import type { AddressData } from "@/components/shared/address-fields";
@@ -395,6 +396,7 @@ export function BehalfCheckoutClient({ physicianId, physicianName, physicianEmai
             </div>
           </section>
 
+          <CheckoutRatesNotice quote={quote} />
           <button type="button" onClick={handlePlaceOrder}
             disabled={cardProcessing || !hasAddr(billing) || !hasAddr(shipTo) || !selectedShipping || !checkout}
             className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed text-white text-sm font-bold rounded transition-colors">
