@@ -12,6 +12,7 @@ const APPLICATIONS_TO = "pronuvia@gmail.com";
 import { LoginIdSchema } from "@/lib/validations/login-id";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
+import { scheduleDoctorPush, wpStamp } from "@/lib/woo/doctor-sync";
 import { REQUIRED_CONSENT_ERROR } from "@/lib/content/signup-consents";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
@@ -188,6 +189,7 @@ export async function registerPhysician(
         addedByRole:       Role.PHYSICIAN,
         commission:        0,
         uplineCommission:  0,
+        ...wpStamp("new"),
       },
       select: { id: true },
     }));
@@ -197,6 +199,7 @@ export async function registerPhysician(
     if (field === "email")   return { errors: { email: ["An account with this email already exists."] }, values: strValues };
     throw err;
   }
+  scheduleDoctorPush(createdId);   // WordPress → New Applications
 
   try {
     const { subject, html } = doctorRegistrationEmail({

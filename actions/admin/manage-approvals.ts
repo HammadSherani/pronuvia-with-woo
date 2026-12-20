@@ -8,7 +8,7 @@ import { ApprovalStatus } from "@/generated/prisma/enums";
 import { generateResetToken } from "@/lib/auth/reset-token";
 import { sendMail, WELCOME_EMAIL_FROM } from "@/lib/email/mailer";
 import { physicianApprovalEmail, salesRepDoctorApprovedEmail } from "@/lib/email/templates";
-import { scheduleWooCustomerSync } from "@/lib/woo/customers";
+import { scheduleDoctorSync, wpStamp } from "@/lib/woo/doctor-sync";
 
 const APPROVAL_ATTACHMENTS_DIR = path.join(process.cwd(), "lib/email/attachments/application-approval");
 const WELCOME_ATTACHMENTS_DIR  = path.join(process.cwd(), "lib/email/attachments/welcome-aboard");
@@ -72,11 +72,12 @@ export async function approvePhysician(id: string): Promise<ApprovalActionState>
       isApproved:          ApprovalStatus.APPROVED,
       passwordResetToken:  token,
       passwordResetExpiry: expiry,
+      ...wpStamp("approval"),
     },
   });
 
   // Approved physicians get a WooCommerce customer
-  scheduleWooCustomerSync("PHYSICIAN", id);
+  scheduleDoctorSync(id);
 
   // Email 1: Account approval with password setup link
   //

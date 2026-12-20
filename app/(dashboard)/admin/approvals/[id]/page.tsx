@@ -39,6 +39,7 @@ export default async function ApprovalDetailPage({ params }: Props) {
       salesRepNote: true,
       salesRep: { select: { firstName: true, lastName: true, email: true, phone: true } },
       ...CONSENT_SELECT,
+      wpSyncNote: true,
       createdAt: true,
     },
   });
@@ -49,6 +50,10 @@ export default async function ApprovalDetailPage({ params }: Props) {
 
   return (
     <div className="max-w-3xl">
+      {p.wpSyncNote && (
+        <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{p.wpSyncNote}</p>
+      )}
+
       {/* Back */}
       <Link
         href="/admin/approvals"

@@ -16,7 +16,8 @@ import { physicianApprovalEmail, salesRepPhysicianAssignedEmail } from "@/lib/em
 import { doctorRegistrationEmail } from "@/lib/email/templates";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
-import { deleteWooCustomerNote, deleteWooCustomerOf, scheduleWooCustomerSync, wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
+import { deleteWooCustomerNote, deleteWooCustomerOf, wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
+import { scheduleDoctorPush, scheduleDoctorSync, wpStamp, type WpField } from "@/lib/woo/doctor-sync";
 
 export type PhysicianActionState = {
   errors?:  Record<string, string[]>;
@@ -151,6 +152,7 @@ export async function adminCreatePhysician(
         mobilePhone:         storedMobilePhone(rest.mobilePhone),
         passwordResetToken:  token,
         passwordResetExpiry: expiry,
+        ...wpStamp("commission", "uplineCommission", "rep", "approval"),
       },
     });
     createdPhysicianId = created.id;
@@ -162,7 +164,7 @@ export async function adminCreatePhysician(
   }
 
   // Creates the Woo customer only when the physician is APPROVED
-  scheduleWooCustomerSync("PHYSICIAN", createdPhysicianId);
+  scheduleDoctorSync(createdPhysicianId);
 
   // Registration confirmation for PENDING accounts (approval email covers the APPROVED path)
   if (isApproved === ApprovalStatus.PENDING) {
@@ -312,6 +314,12 @@ export async function updatePhysician(
 
   const salesRepIdToSet = (formData.get("salesRepId") as string)?.trim() || null;
 
+  const { commission, uplineCommission } = validated.data;
+  const changed: WpField[] = [];
+  if (commission !== undefined && commission !== physician.commission) changed.push("commission");
+  if (uplineCommission !== undefined && uplineCommission !== physician.uplineCommission) changed.push("uplineCommission");
+  if (salesRepIdToSet !== (physician.salesRepId ?? null)) changed.push("rep");
+
   try {
     await prisma.partneringPhysician.update({
       where: { id },
@@ -320,6 +328,7 @@ export async function updatePhysician(
         // Explicit, so an emptied field clears it
         ...(formData.has("mobilePhone") && { mobilePhone: storedMobilePhone(formData.get("mobilePhone")) }),
         salesRepId: salesRepIdToSet,
+        ...wpStamp(...changed),
       },
     });
   } catch (err) {
@@ -329,7 +338,7 @@ export async function updatePhysician(
     throw err;
   }
 
-  scheduleWooCustomerSync("PHYSICIAN", id);
+  scheduleDoctorSync(id);
 
   revalidatePath("/admin/physicians");
   revalidatePath(`/admin/physicians/${id}`);
@@ -355,8 +364,9 @@ export async function updateUplineCommission(
 
   await prisma.partneringPhysician.update({
     where: { id: physicianId },
-    data: { uplineCommission },
+    data: { uplineCommission, ...wpStamp("uplineCommission") },
   });
+  scheduleDoctorPush(physicianId);
 
   revalidatePath(`/admin/physicians/${physicianId}`);
   if (physician.salesRepId) revalidatePath(`/admin/sales-reps/${physician.salesRepId}`);
@@ -378,8 +388,9 @@ export async function updateDoctorCommission(
 
   await prisma.partneringPhysician.update({
     where: { id: physicianId },
-    data: { commission },
+    data: { commission, ...wpStamp("commission") },
   });
+  scheduleDoctorPush(physicianId);
 
   revalidatePath(`/admin/physicians/${physicianId}`);
   if (physician.salesRepId) revalidatePath(`/admin/sales-reps/${physician.salesRepId}`);
@@ -418,6 +429,7 @@ export async function getPhysicianById(id: string) {
       addedByRole: true, salesRepId: true,
       salesRep: { select: { name: true, email: true, firstName: true, lastName: true } },
       consentProfessional: true, consentAccountMessages: true, consentMarketing: true, consentAt: true,
+      wpSyncNote: true,
       createdAt: true, updatedAt: true,
     },
   });

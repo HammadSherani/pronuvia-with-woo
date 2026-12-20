@@ -231,6 +231,10 @@ export function wooEmailTakenMessage(t: { id: number; username: string }, forAdm
 // site's ones set by the Pronuvia Customer Accounts plugin). Anything else
 // (administrator, shop manager…) is never deleted from here.
 const DELETABLE_ROLES = new Set(["customer", "doctor", "mlm_sales_rep"]);
+// An application not approved yet has an account too (lib/woo/doctor-sync.ts):
+// it goes with the application, or the same person could not sign up again
+const isWaitingApplicant = (c: WooCustomer) =>
+  c.role === "mlm_doctor" && c.meta_data.find((m) => m.key === "is_admin_approved")?.value === "no";
 
 /**
  * A rep / doctor is deleted from the dashboard: their WP customer account goes
@@ -252,7 +256,7 @@ export async function deleteWooCustomerOf(
     if (!c) return "none";
     const owner = ownerOf(c);
     if (!u.wooCustomerId && owner !== userId) return "none";            // found by email only: ours only if it says so
-    if (!DELETABLE_ROLES.has(c.role ?? "customer")) return "kept-staff";
+    if (!DELETABLE_ROLES.has(c.role ?? "customer") && !isWaitingApplicant(c)) return "kept-staff";
     if (owner && owner !== userId && await liveOwner(c)) return "kept-shared";
     const [rep, doc] = await Promise.all([
       prisma.salesRepresentative.findFirst({ where: { wooCustomerId: c.id, NOT: { id: userId } }, select: { id: true } }),
@@ -372,7 +376,7 @@ export async function syncWooCustomer(
   }
 }
 
-function logResult(r: CustomerSyncResult) {
+export function logResult(r: CustomerSyncResult) {
   const line = `[woo-customer] ${r.role} ${r.userId} ${r.status}${r.wooCustomerId ? ` #${r.wooCustomerId}` : ""}${r.reason ? ` — ${r.reason}` : ""}`;
   if (r.status === "failed") console.error(line);
   else console.log(line);

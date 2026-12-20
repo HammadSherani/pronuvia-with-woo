@@ -74,6 +74,10 @@ export default async function PhysicianViewPage({ params }: Props) {
         </div>
       </div>
 
+      {p.wpSyncNote && (
+        <p role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{p.wpSyncNote}</p>
+      )}
+
       {/* Avatar + name */}
       <div className="flex items-center gap-4 mb-6">
         <div className="w-16 h-16 rounded-full bg-[#5BB8D4]/10 flex items-center justify-center shrink-0">

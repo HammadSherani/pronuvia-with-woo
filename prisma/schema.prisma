@@ -131,6 +131,17 @@ model PartneringPhysician {
   walletBalance         Float          @default(0)
   // Linked WooCommerce customer, created once the physician is APPROVED
   wooCustomerId         Int?
+  // Kept the same as the doctor's WordPress account (lib/woo/doctor-sync.ts):
+  // when each value last changed, here or in WordPress (the last change wins;
+  // unset = never since the sync was turned on), when a change made here still
+  // has to reach WordPress, and what went wrong, shown to the admin
+  wpCommissionAt        DateTime?
+  wpUplineAt            DateTime?
+  wpRepAt               DateTime?
+  wpPasswordAt          DateTime?
+  wpApprovalAt          DateTime?
+  wpPushNeededAt        DateTime?
+  wpSyncNote            String?
   ordersCount         Int            @default(0)
   addedByRole         Role
   addedByAdminId      String?        @db.ObjectId

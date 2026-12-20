@@ -3,6 +3,7 @@
 import { requireAdmin }        from "@/lib/auth/dal";
 import { prisma }              from "@/lib/db/prisma";
 import { hashPassword }        from "@/lib/auth/password";
+import { wpStamp }             from "@/lib/woo/doctor-sync";
 import { sendMail }            from "@/lib/email/mailer";
 import { forgotPasswordEmail } from "@/lib/email/templates";
 import crypto                  from "crypto";
@@ -31,7 +32,7 @@ export async function adminSetPassword(
   if (role === "PHYSICIAN") {
     await prisma.partneringPhysician.update({
       where: { id: userId },
-      data:  { password: hashed, passwordResetToken: null, passwordResetExpiry: null },
+      data:  { password: hashed, passwordResetToken: null, passwordResetExpiry: null, ...wpStamp("password") },
     });
   } else {
     await prisma.salesRepresentative.update({
