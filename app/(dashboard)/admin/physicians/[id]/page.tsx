@@ -5,7 +5,8 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { getPhysicianById } from "@/actions/admin/manage-physicians";
 import { ApprovalStatus } from "@/generated/prisma/enums";
 import { PhysicianApprovalActions } from "@/components/admin/physician-approval-actions";
-import { formatDateLong } from "@/lib/utils/timezone";
+import { formatDateLong, formatDateTime } from "@/lib/utils/timezone";
+import { consentRows } from "@/lib/content/signup-consents";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -196,6 +197,14 @@ export default async function PhysicianViewPage({ params }: Props) {
           <InfoRow label="Added By"    value={ADDED_BY[p.addedByRole] ?? p.addedByRole} />
           <InfoRow label="Member Since" value={formatDateLong(p.createdAt)} />
           <InfoRow label="Last Updated" value={formatDateLong(p.updatedAt)} />
+        </dl>
+      </div>
+
+      {/* Sign-up consents (the three checkboxes on the sign-up page) */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mt-5">
+        <h2 className="text-sm font-semibold text-gray-700 mb-4 pb-3 border-b border-gray-100">Sign-up Consents</h2>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+          {consentRows(p, (d) => formatDateTime(d)).map((r) => <InfoRow key={r.label} label={r.label} value={r.value} />)}
         </dl>
       </div>
     </div>

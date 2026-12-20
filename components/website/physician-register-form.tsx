@@ -7,14 +7,15 @@ import toast from "react-hot-toast";
 import { registerPhysician, type RegisterPhysicianState } from "@/actions/website/register-physician";
 import { useKeepValuesSubmit } from "@/lib/forms/use-keep-values-submit";
 import { addressLabels } from "@/components/shared/address-fields";
+import { SIGNUP_CONSENTS, SIGNUP_FOOTER_LINKS, SIGNUP_TERMS_NOTE, REQUIRED_CONSENT_ERROR, type ConsentKey, type SignupConsent } from "@/lib/content/signup-consents";
 
 const ALL_COUNTRIES = Country.getAllCountries();
 
 
 
-const inp    = "w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:border-[#1b3b6f] focus:ring-1 focus:ring-[#1b3b6f]/30 transition bg-white";
-const inpErr = "w-full border border-red-400 rounded-lg px-3.5 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:border-red-400 focus:ring-1 focus:ring-red-300 transition bg-white";
-const lbl    = "block text-xs font-semibold text-gray-600 mb-1.5";
+const inp    = "w-full border border-[#D9CDB9] rounded-lg px-3.5 py-2.5 text-sm text-[#2A2A26] placeholder:text-[#8F897D] outline-none focus:border-[#2F4234] focus:ring-1 focus:ring-[#2F4234]/30 transition bg-white";
+const inpErr = "w-full border border-red-400 rounded-lg px-3.5 py-2.5 text-sm text-[#2A2A26] placeholder:text-[#8F897D] outline-none focus:border-red-400 focus:ring-1 focus:ring-red-300 transition bg-white";
+const lbl    = "block text-xs font-semibold text-[#6F6B62] mb-1.5";
 
 function R() { return <span className="text-red-500"> *</span>; }
 
@@ -34,9 +35,12 @@ export function PhysicianRegisterForm() {
   const submitKeepingValues = useKeepValuesSubmit(action, handleSubmit);
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [customSpecialty, setCustomSpecialty] = useState("");
-  const [terms, setTerms] = useState(false);
-  console.log("terms", terms);
-  
+  const [consents, setConsents] = useState<Record<ConsentKey, boolean>>({
+    consentProfessional: false, consentAccountMessages: false, consentMarketing: false,
+  });
+  const terms = consents.consentProfessional;
+  const setTerms = (checked: boolean) => setConsents((c) => ({ ...c, consentProfessional: checked }));
+
   const [email, setEmail] = useState(state?.values?.email ?? "");
   const [emailTouched, setEmailTouched] = useState(false);
   const [countryIso, setCountryIso] = useState("US");
@@ -115,25 +119,44 @@ export function PhysicianRegisterForm() {
   if (state?.success) {
     return (
       <div className="py-16 text-center" data-registered>
-        <div className="w-20 h-20 rounded-full bg-[#1b3b6f]/10 flex items-center justify-center mx-auto mb-6">
-          <svg className="w-10 h-10 text-[#1b3b6f]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <div className="w-20 h-20 rounded-full bg-[#2F4234]/10 flex items-center justify-center mx-auto mb-6">
+          <svg className="w-10 h-10 text-[#2F4234]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
           </svg>
         </div>
-        <h2 className="text-3xl font-normal text-gray-900 mb-3" style={{ fontFamily: "Georgia, serif" }}>
+        <h2 className="text-3xl font-normal text-[#2F4234] mb-3" style={{ fontFamily: "var(--font-display), Georgia, serif" }}>
           Registration Submitted!
         </h2>
-        <p className="text-gray-500 text-sm leading-relaxed max-w-md mx-auto">{state.message}</p>
+        <p className="text-[#6F6B62] text-sm leading-relaxed max-w-md mx-auto">{state.message}</p>
+      </div>
+    );
+  }
+
+  function renderConsent(c: SignupConsent) {
+    return (
+      <div key={c.key}>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name={c.key} value="true" required={c.required}
+            checked={consents[c.key]}
+            onChange={(ev) => { const checked = ev.target.checked; setConsents((v) => ({ ...v, [c.key]: checked })); }}
+            className="mt-1 w-4 h-4 shrink-0 accent-[#2F4234] cursor-pointer" />
+          <span className={c.required ? "text-[15px] text-[#2A2A26]" : "text-sm text-[#6F6B62] leading-relaxed"}>
+            {c.label.map((part, i) => typeof part === "string"
+              ? <span key={i}>{part}</span>
+              : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#2F4234] underline underline-offset-4">{part.text}</a>)}
+          </span>
+        </label>
+        {e[c.key]?.[0] && <p className="text-xs text-red-500 mt-1 ml-7">{e[c.key][0]}</p>}
       </div>
     );
   }
 
   function handleSubmit(ev: React.FormEvent<HTMLFormElement>) {
-    const submittedTerms = new FormData(ev.currentTarget).get("termsAccepted") === "true";
+    const submittedTerms = new FormData(ev.currentTarget).get("consentProfessional") === "true";
     if (!terms || !submittedTerms) {
       ev.preventDefault();
       setTerms(false);
-      toast.error("You must agree to the Terms and Conditions");
+      toast.error(REQUIRED_CONSENT_ERROR);
     } else if (!password || !confirmPassword) {
       ev.preventDefault();
       setPasswordError(!password ? "Password is required" : "Please confirm your password");
@@ -168,7 +191,7 @@ export function PhysicianRegisterForm() {
         </Field>
         <Field label="Login ID / Username" error={e.loginId?.[0]}>
           <input required name="loginId" type="text" autoComplete="username" placeholder="e.g. dr.jane.doe" defaultValue={state?.values?.loginId} className={e.loginId ? inpErr : inp} />
-          <p className="text-[11px] text-gray-400 mt-1">Used to sign in (3–64 characters — letters, numbers, . _ - @ +; email addresses allowed)</p>
+          <p className="text-[11px] text-[#6F6B62] mt-1">Used to sign in (3–64 characters — letters, numbers, . _ - @ +; email addresses allowed)</p>
         </Field>
       </div>
 
@@ -179,7 +202,7 @@ export function PhysicianRegisterForm() {
             <input required name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="At least 8 characters"
               value={password} onChange={(ev) => onPasswordChange(ev.target.value)} className={`${e.password || passwordError ? inpErr : inp} pr-11`} />
             <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-700">
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#6F6B62] hover:text-[#2A2A26]">
               {showPassword ? (
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.3 9.5 7-.4 1.2-1.3 2.5-2.5 3.6M6.2 6.2C3.9 7.6 2.8 9.8 2.5 12c1 2.7 4.5 7 9.5 7 1.5 0 2.8-.4 4-1" />
@@ -198,7 +221,7 @@ export function PhysicianRegisterForm() {
             <input required name="confirmPassword" type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter password"
               value={confirmPassword} onChange={(ev) => onConfirmPasswordChange(ev.target.value)} className={`${e.confirmPassword || passwordError ? inpErr : inp} pr-11`} />
             <button type="button" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-700">
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#6F6B62] hover:text-[#2A2A26]">
               {showConfirmPassword ? (
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.3 9.5 7-.4 1.2-1.3 2.5-2.5 3.6M6.2 6.2C3.9 7.6 2.8 9.8 2.5 12c1 2.7 4.5 7 9.5 7 1.5 0 2.8-.4 4-1" />
@@ -355,12 +378,12 @@ export function PhysicianRegisterForm() {
           <button
             type="button"
             onClick={addCustomSpecialty}
-            className="px-5 py-2.5 bg-[#1b3b6f] hover:bg-[#162f5c] text-white text-xs font-bold rounded-lg transition-colors whitespace-nowrap shadow-sm"
+            className="px-5 py-2.5 bg-[#2F4234] hover:bg-[#4F6B55] text-white text-sm font-medium rounded-full transition-colors whitespace-nowrap"
           >
             Add
           </button>
         </div>
-        <p className="text-[11px] text-gray-400 mt-1.5">
+        <p className="text-[11px] text-[#6F6B62] mt-1.5">
           Type specialty and click Add — separate multiple specialties with commas (e.g. &ldquo;Cardiology, Neurology&rdquo;)
         </p>
 
@@ -370,7 +393,7 @@ export function PhysicianRegisterForm() {
         {specialties.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {specialties.map((s) => (
-              <span key={s} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1b3b6f]/10 text-[#1b3b6f] text-xs rounded-full font-medium">
+              <span key={s} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2F4234]/10 text-[#2F4234] text-xs rounded-full font-medium">
                 {s}
                 <button type="button" onClick={() => toggleSpecialty(s)} className="hover:text-red-500 transition-colors">×</button>
               </span>
@@ -379,22 +402,30 @@ export function PhysicianRegisterForm() {
         )}
       </div>
 
-      {/* Terms */}
-      <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" name="termsAccepted" value="true" required checked={terms} onChange={(ev) => setTerms(ev.target.checked)}
-          className="mt-0.5 w-4 h-4 accent-[#1b3b6f] cursor-pointer" />
-        <span className="text-sm text-gray-600">
-          I agree to the{" "}
-          <a href="/terms" target="_blank" className="text-[#1b3b6f] hover:underline">Terms and Conditions</a>
-        </span>
-      </label>
-      {e.termsAccepted?.[0] && <p className="text-xs text-red-500 -mt-4">{e.termsAccepted[0]}</p>}
+      {/* Consents: same wording and layout as login2's register page */}
+      <div className="space-y-4">
+        <div className="bg-[#F7F2EA] border border-[#E2D8C8] rounded-2xl px-5 py-4">
+          {SIGNUP_CONSENTS.filter((c) => c.required).map((c) => renderConsent(c))}
+        </div>
+        <p className="text-sm text-[#6F6B62] px-1">{SIGNUP_TERMS_NOTE}</p>
+        <div className="bg-[#F7F2EA] border border-[#E2D8C8] rounded-2xl px-5 py-4 space-y-4">
+          {SIGNUP_CONSENTS.filter((c) => !c.required).map((c) => renderConsent(c))}
+        </div>
+      </div>
 
       <button type="submit" disabled={pending || !terms}
-        className="w-full py-3 bg-[#1b3b6f] hover:bg-[#162f5c] disabled:bg-gray-400 disabled:opacity-100 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2">
+        className="w-full py-3 bg-[#2F4234] hover:bg-[#4F6B55] disabled:bg-[#2F4234]/45 disabled:opacity-100 disabled:cursor-not-allowed text-white text-[15px] font-medium rounded-full transition-colors flex items-center justify-center gap-2">
         {pending && <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
         {pending ? "Submitting…" : "Submit Registration"}
       </button>
+      <p className="text-xs text-[#6F6B62] text-center">
+        {SIGNUP_FOOTER_LINKS.map((l, i) => (
+          <span key={l.href + i}>
+            {i > 0 && <span className="mx-2 text-[#D9CDB9]">|</span>}
+            <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-[#2F4234] hover:underline">{l.text}</a>
+          </span>
+        ))}
+      </p>
     </form>
   );
 }

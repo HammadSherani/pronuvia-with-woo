@@ -7,7 +7,7 @@ const DASHBOARD: Record<string, string> = {
   PHYSICIAN: "/physician/dashboard",
 };
 
-export async function SiteHeaderWrapper({ variant }: { variant?: "overlay" | "solid" }) {
+export async function SiteHeaderWrapper({ variant }: { variant?: "overlay" | "solid" | "green" }) {
   const session      = await getCurrentSession();
   const dashboardHref = session?.role ? DASHBOARD[session.role] : undefined;
   return <SiteHeader variant={variant} dashboardHref={dashboardHref} />;

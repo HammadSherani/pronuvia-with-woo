@@ -12,6 +12,7 @@ const APPLICATIONS_TO = "pronuvia@gmail.com";
 import { LoginIdSchema } from "@/lib/validations/login-id";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
+import { REQUIRED_CONSENT_ERROR } from "@/lib/content/signup-consents";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 import { storedMobilePhone } from "@/lib/validations/mobile-phone";
@@ -21,7 +22,9 @@ const BaseSchema = z.object({
   loginId:             LoginIdSchema,
   password:            z.string().min(8, "Password must be at least 8 characters"),
   confirmPassword:     z.string().min(1, "Please confirm your password"),
-  termsAccepted:       z.boolean().refine((accepted) => accepted, "You must agree to the Terms and Conditions"),
+  consentProfessional:    z.boolean().refine((accepted) => accepted, REQUIRED_CONSENT_ERROR),
+  consentAccountMessages: z.boolean(),
+  consentMarketing:       z.boolean(),
   firstName:           z.string().min(1, "First name is required"),
   lastName:            z.string().min(1, "Last name is required"),
   aictherapy:          z.string().min(1, "This field is required"),
@@ -90,7 +93,9 @@ export async function registerPhysician(
     loginId:             (formData.get("loginId") as string)?.trim(),
     password:            (formData.get("password") as string) ?? "",
     confirmPassword:     (formData.get("confirmPassword") as string) ?? "",
-    termsAccepted:       formData.get("termsAccepted") === "true",
+    consentProfessional:    formData.get("consentProfessional") === "true",
+    consentAccountMessages: formData.get("consentAccountMessages") === "true",
+    consentMarketing:       formData.get("consentMarketing") === "true",
     firstName:           (formData.get("firstName") as string)?.trim(),
     lastName:            (formData.get("lastName") as string)?.trim(),
     aictherapy:          (formData.get("aictherapy") as string)?.trim(),
@@ -124,9 +129,9 @@ export async function registerPhysician(
     return { errors: { ...ruleErrors, ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors) }, values: strValues };
   }
 
-  const { termsAccepted, ...validatedProfile } = validated.data;
-  if (!termsAccepted) {
-    return { message: "You must agree to the Terms and Conditions.", values: strValues };
+  const { consentProfessional, consentAccountMessages, consentMarketing, ...validatedProfile } = validated.data;
+  if (!consentProfessional) {
+    return { errors: { consentProfessional: [REQUIRED_CONSENT_ERROR] }, values: strValues };
   }
 
   const specialtiesRaw = formData.get("fieldsOfSpeciality") as string;
@@ -175,6 +180,10 @@ export async function registerPhysician(
         password:          hashed,
         hasCustomPassword: true,
         fieldsOfSpeciality,
+        consentProfessional,
+        consentAccountMessages,
+        consentMarketing,
+        consentAt:         new Date(),
         isApproved:        ApprovalStatus.PENDING,
         addedByRole:       Role.PHYSICIAN,
         commission:        0,

@@ -417,6 +417,7 @@ export async function getPhysicianById(id: string) {
       bankAccountType: true, bankOwnershipType: true,
       addedByRole: true, salesRepId: true,
       salesRep: { select: { name: true, email: true, firstName: true, lastName: true } },
+      consentProfessional: true, consentAccountMessages: true, consentMarketing: true, consentAt: true,
       createdAt: true, updatedAt: true,
     },
   });
