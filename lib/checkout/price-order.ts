@@ -4,7 +4,7 @@ import { WooError } from "@/lib/woo/client";
 import type { CouponRole } from "@/lib/woo/coupons";
 import { validateCartItemsAvailability } from "@/lib/orders/validate-items";
 import { formatCurrency } from "@/lib/utils/currency";
-import { quoteCheckout, quoteTotal, round2 } from "./quote";
+import { quoteForOrder, quoteTotal, round2 } from "./quote";
 
 // What the browser sends when an order is placed: what to buy, where to ship
 // it, which shipping option and coupon, and the total it showed the shopper.
@@ -86,9 +86,9 @@ export async function priceOrder(raw: unknown, role: CouponRole): Promise<PriceO
   const availability = await validateCartItemsAvailability(input.items);
   if (!availability.valid) return { ok: false, message: availability.message };
 
-  let quote: Awaited<ReturnType<typeof quoteCheckout>>;
+  let quote: Awaited<ReturnType<typeof quoteForOrder>>;
   try {
-    quote = await quoteCheckout(
+    quote = await quoteForOrder(
       input.items,
       { country: address.country, state: address.state, postcode: address.zip, city: address.city, address1: address.address1 },
       role,

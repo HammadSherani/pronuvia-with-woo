@@ -3,6 +3,9 @@ import { getSession } from "@/lib/auth/session";
 import { Role } from "@/generated/prisma/enums";
 import { startCardPayment } from "@/lib/checkout/card-payment";
 
+// Prices the order in WooCommerce, which asks the carriers live
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session || session.role !== Role.SALES_REP) {

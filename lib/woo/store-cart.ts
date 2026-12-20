@@ -77,6 +77,10 @@ type StoreError = { code?: string; message?: string; data?: { details?: { shippi
 
 type BatchResponse = { responses: { status: number; body: unknown }[] };
 
+// Adding items and setting the address make WooCommerce ask FedEx and USPS live
+// (about 3 s per product), so a quote gets one long budget, not 15 s per call
+const QUOTE_BUDGET_MS = 50_000;
+
 const DAY = 24 * 60 * 60;
 // The Store API runs at most 25 requests per batch
 const BATCH_LIMIT = 25;
@@ -106,6 +110,8 @@ export async function priceWooCart(
   address: CartAddress,
   opts:    { couponCode?: string | null; shippingRateId?: string | null } = {},
 ): Promise<WooCart> {
+  const deadline = Date.now() + QUOTE_BUDGET_MS;
+
   // Same product/variation twice → one cart line
   const quantities = new Map<number, number>();
   for (const i of items) {
@@ -125,6 +131,7 @@ export async function priceWooCart(
     const { data } = await wooFetch<BatchResponse>("wc/store/v1/batch", {
       method:    "POST",
       anonymous: true,
+      timeoutMs: Math.max(1_000, deadline - Date.now()),
       headers:   { "Cart-Token": cartToken },
       body:      { requests: requests.map((r) => ({ method: "POST", ...r })) },
     });

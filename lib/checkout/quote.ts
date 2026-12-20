@@ -1,5 +1,6 @@
 import "server-only";
 import { priceWooCart, type CartAddress, type CartLine, type ShippingOption } from "@/lib/woo/store-cart";
+import { WooError } from "@/lib/woo/client";
 import { checkCouponAccess, type CouponRole } from "@/lib/woo/coupons";
 
 export type CheckoutQuote = {
@@ -46,4 +47,30 @@ export async function quoteCheckout(
     discount:    round2(cart.discount),
     itemTax:     round2(cart.itemTax),
   };
+}
+
+/**
+ * The quote for placing an order: the picked shipping option must be in it. A
+ * carrier that did not answer, or WooCommerce slow or down, is asked again
+ * (only prices are read here, so nothing can happen twice).
+ */
+export async function quoteForOrder(
+  items:   CartLine[],
+  address: CartAddress,
+  role:    CouponRole,
+  opts:    { couponCode?: string | null; shippingRateId: string },
+): Promise<CheckoutQuote> {
+  const started = Date.now();
+  for (let attempt = 1; ; attempt++) {
+    // Another round only while it can still finish within the request
+    const last = () => attempt === 3 || Date.now() - started > 15_000;
+    try {
+      const q = await quoteCheckout(items, address, role, opts);
+      if (last() || q.options.some((o) => o.id === opts.shippingRateId)) return q;
+    } catch (e) {
+      const again = e instanceof WooError && (e.status === 0 || e.status === 429 || e.status >= 500) && e.code !== "woo_shipping_no_items";
+      if (last() || !again) throw e;
+    }
+    await new Promise((r) => setTimeout(r, 700 * attempt));
+  }
 }
