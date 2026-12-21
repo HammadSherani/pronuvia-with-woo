@@ -74,6 +74,9 @@ export async function pushDoctorToWp(id: string): Promise<"sent" | "nothing" | "
       firstName:  p.firstName,
       lastName:   p.lastName,
       approved:   p.isApproved === ApprovalStatus.APPROVED,
+      // Set when approved here since the sync was on: only then does WordPress
+      // tell Make (Speed to Lead) the doctor was enabled
+      approvedAt: p.isApproved === ApprovalStatus.APPROVED ? p.wpApprovalAt?.getTime() ?? null : null,
       fields: {
         "license-number":  p.license,
         "user_url":        p.websiteLink,

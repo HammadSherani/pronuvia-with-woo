@@ -26,6 +26,12 @@
  *
  * It also stops the MLM plugin from making commission for new orders: the
  * portal makes it. The rest of the MLM plugin works as before.
+ *
+ * "Enable Account" (is_admin_approved = yes) also tells Make / Speed to Lead
+ * (login2 snippet "PNV – Doctor enabled → Make webhook"). The portal writes
+ * yes only for a doctor approved there since the sync was on; a doctor
+ * approved long ago whose account lacks the field gets it without Make
+ * hearing, or Speed to Lead would welcome them again.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -379,14 +385,36 @@ function pronuvia_app_save( $request ) {
 				delete_user_meta( $id, 'parent_user' );
 			}
 		}
-		if ( $approved ) {
+		if ( $approved && 'yes' !== get_user_meta( $id, 'is_admin_approved', true ) ) {
+			$approved_now = ! empty( $p['approvedAt'] );
+			if ( ! $approved_now ) {
+				pronuvia_app_make_hook( false );
+			}
 			update_user_meta( $id, 'is_admin_approved', 'yes' );
+			if ( ! $approved_now ) {
+				pronuvia_app_make_hook( true );
+			}
 		} elseif ( ! metadata_exists( 'user', $id, 'is_admin_approved' ) ) {
 			update_user_meta( $id, 'is_admin_approved', 'no' );
 		}
 		return rest_ensure_response( array( 'wpUserId' => $id, 'created' => $created ) );
 	} finally {
 		pronuvia_app_from_portal( false );
+	}
+}
+
+/** Switches login2's "doctor enabled → Make" snippet off and on again around one write. */
+function pronuvia_app_make_hook( $on ) {
+	$fn = 'pnv_rsl_doctor_enabled_notify';
+	if ( ! function_exists( $fn ) ) {
+		return;
+	}
+	foreach ( array( 'added_user_meta', 'updated_user_meta' ) as $hook ) {
+		if ( $on ) {
+			add_action( $hook, $fn, 10, 4 );
+		} else {
+			remove_action( $hook, $fn, 10 );
+		}
 	}
 }
 
