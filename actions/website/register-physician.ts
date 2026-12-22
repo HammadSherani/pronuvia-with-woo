@@ -2,6 +2,7 @@
 
 import { prisma }                       from "@/lib/db/prisma";
 import { hashPassword }                 from "@/lib/auth/password";
+import { randomBytes }                  from "node:crypto";
 import { Role, ApprovalStatus }         from "@/generated/prisma/enums";
 import { z }                            from "zod";
 import { sendMail }                     from "@/lib/email/mailer";
@@ -9,7 +10,7 @@ import { doctorRegistrationEmail, newPhysicianApplicationEmail } from "@/lib/ema
 
 // New applications are also sent here, for the team to review
 const APPLICATIONS_TO = "pronuvia@gmail.com";
-import { LoginIdSchema } from "@/lib/validations/login-id";
+import { LOGIN_ID_REGEX } from "@/lib/validations/login-id";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
 import { scheduleDoctorPush, wpStamp } from "@/lib/woo/doctor-sync";
@@ -20,9 +21,6 @@ import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 
 const BaseSchema = z.object({
   email:               z.string().email("Valid email is required"),
-  loginId:             LoginIdSchema,
-  password:            z.string().min(8, "Password must be at least 8 characters"),
-  confirmPassword:     z.string().min(1, "Please confirm your password"),
   consentProfessional:    z.boolean().refine((accepted) => accepted, REQUIRED_CONSENT_ERROR),
   consentAccountMessages: z.boolean(),
   consentMarketing:       z.boolean(),
@@ -73,10 +71,7 @@ const BaseSchema = z.object({
     }),
 });
 
-const Schema = BaseSchema.refine(
-  (data) => data.password === data.confirmPassword,
-  { message: "Passwords do not match", path: ["confirmPassword"] },
-);
+const Schema = BaseSchema;
 
 export type RegisterPhysicianState = {
   errors?:  Record<string, string[]>;
@@ -91,9 +86,6 @@ export async function registerPhysician(
 ): Promise<RegisterPhysicianState> {
   const raw = {
     email:               (formData.get("email") as string)?.trim().toLowerCase(),
-    loginId:             (formData.get("loginId") as string)?.trim(),
-    password:            (formData.get("password") as string) ?? "",
-    confirmPassword:     (formData.get("confirmPassword") as string) ?? "",
     consentProfessional:    formData.get("consentProfessional") === "true",
     consentAccountMessages: formData.get("consentAccountMessages") === "true",
     consentMarketing:       formData.get("consentMarketing") === "true",
@@ -118,9 +110,8 @@ export async function registerPhysician(
     patientsPerMonth:    (formData.get("patientsPerMonth") as string) || undefined,
   };
 
-  const { password: _rawPassword, confirmPassword: _rawConfirmPassword, ...rawForValues } = raw;
   const strValues: Record<string, string> = Object.fromEntries(
-    Object.entries(rawForValues).map(([k, v]) => [k, String(v ?? "")])
+    Object.entries(raw).map(([k, v]) => [k, String(v ?? "")])
   );
 
   // Same rules as the doctor's Edit Profile and the admin form (website must look like one)
@@ -155,8 +146,12 @@ export async function registerPhysician(
     return { errors: { email: [wooEmailTakenMessage(takenInWp, false)] }, values: strValues };
   }
 
-  if (await isLoginIdTaken(validated.data.loginId)) {
-    return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
+  // The email is also the Login ID (and the WordPress username), as on the
+  // client's Speed to Lead. An email a Login ID can't hold (over 64
+  // characters, or unusual characters) leaves it unset: sign-in by email works.
+  const loginId = LOGIN_ID_REGEX.test(validated.data.email) ? validated.data.email : undefined;
+  if (loginId && await isLoginIdTaken(loginId)) {
+    return { errors: { email: ["This email is already used as a Login ID by another account."] }, values: strValues };
   }
 
   const licenseExists = await prisma.partneringPhysician.findFirst({
@@ -166,10 +161,11 @@ export async function registerPhysician(
     return { errors: { license: ["This license number is already registered with another practitioner."] }, values: strValues };
   }
 
-  // Password is set directly from the form so the physician can log in with
-  // it immediately once approved — no separate "set your password" step required.
-  const { password, confirmPassword: _confirmPassword, ...rest } = validatedProfile;
-  const hashed = await hashPassword(password);
+  // No password at sign-up: Speed to Lead sets it in WordPress when the
+  // account is enabled (it comes here through the sync), or, without the
+  // sync, the approval email has a link to choose one. Until then nobody knows it.
+  const rest = validatedProfile;
+  const hashed = await hashPassword(randomBytes(24).toString("hex"));
 
   let createdId: string;
   try {
@@ -178,8 +174,9 @@ export async function registerPhysician(
         ...rest,
         websiteLink: storedWebsite(rest.websiteLink),
         mobilePhone: storedMobilePhone(rest.mobilePhone),
+        ...(loginId ? { loginId } : {}),
         password:          hashed,
-        hasCustomPassword: true,
+        hasCustomPassword: false,
         fieldsOfSpeciality,
         consentProfessional,
         consentAccountMessages,
@@ -195,7 +192,7 @@ export async function registerPhysician(
     }));
   } catch (err) {
     const field = duplicateKeyField(err);
-    if (field === "loginId") return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
+    if (field === "loginId") return { errors: { email: ["This email is already used as a Login ID by another account."] }, values: strValues };
     if (field === "email")   return { errors: { email: ["An account with this email already exists."] }, values: strValues };
     throw err;
   }
@@ -216,7 +213,7 @@ export async function registerPhysician(
     const d = validated.data;
     const { subject, html } = newPhysicianApplicationEmail({
       physicianId: createdId,
-      firstName: d.firstName, lastName: d.lastName, email: d.email, loginId: d.loginId, phone: d.phone,
+      firstName: d.firstName, lastName: d.lastName, email: d.email, loginId: loginId ?? d.email, phone: d.phone,
       nameOfPractice: d.nameOfPractice, license: d.license, fieldsOfSpeciality,
       address: [d.addressOne, d.addressTwo, [d.city, d.state, d.zipCode].filter(Boolean).join(", "), d.country].filter(Boolean).join(", "),
     });
@@ -227,6 +224,6 @@ export async function registerPhysician(
 
   return {
     success: true,
-    message: "Your application has been submitted! We will review it and notify you by email once approved — you can then log in with the password you just created.",
+    message: "Your application has been submitted! We will review it and email you once it is approved, with your password. You will sign in with your email.",
   };
 }

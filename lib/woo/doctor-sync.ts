@@ -27,6 +27,15 @@ function syncKey(): string | null {
   return key.length >= 32 ? key : null;
 }
 
+/**
+ * True while doctors are kept the same as in WordPress. Then Speed to Lead
+ * (Make) sends the approval emails and the password, so this site sends no
+ * approval email of its own to the doctor.
+ */
+export function doctorSyncOn(): boolean {
+  return syncKey() !== null;
+}
+
 export type WpField = "commission" | "uplineCommission" | "rep" | "password" | "approval";
 
 const STAMP = {
@@ -51,6 +60,27 @@ export function wpStamp(...changed: (WpField | "new")[]): Partial<Record<(typeof
 }
 
 // ── Here → WordPress ─────────────────────────────────────────────────────────
+
+type Managed = { value: number | null; at: number | null };
+
+/**
+ * The rates and rep WordPress should take. A waiting application whose rates
+ * and rep were never set here (a sign-up) sends none: it must reach New
+ * Applications with no commission and no Referral Code, for Speed to Lead or
+ * the team to fill in. A value set here (an admin or rep form) always goes.
+ */
+function managedFields(
+  p: { isApproved: ApprovalStatus; commission: number; uplineCommission: number; wpCommissionAt: Date | null; wpUplineAt: Date | null; wpRepAt: Date | null },
+  repWpId: number | null,
+): Partial<Record<"commission" | "uplineCommission" | "rep", Managed>> {
+  const all = {
+    commission:       { value: p.commission,       at: p.wpCommissionAt?.getTime() ?? null },
+    uplineCommission: { value: p.uplineCommission, at: p.wpUplineAt?.getTime() ?? null },
+    rep:              { value: repWpId,            at: p.wpRepAt?.getTime() ?? null },
+  };
+  if (p.isApproved === ApprovalStatus.APPROVED) return all;
+  return Object.fromEntries(Object.entries(all).filter(([, m]) => m.at !== null));
+}
 
 const yesNo = (v: boolean | null) => (v == null ? "" : v ? "yes" : "no");
 
@@ -101,11 +131,7 @@ export async function pushDoctorToWp(id: string): Promise<"sent" | "nothing" | "
         "pnv_consent_marketing":    asked ? yesNo(p.consentMarketing) : "",
         "pnv_consent_date":         p.consentAt?.toISOString() ?? "",
       },
-      managed: {
-        commission:       { value: p.commission,       at: p.wpCommissionAt?.getTime() ?? null },
-        uplineCommission: { value: p.uplineCommission, at: p.wpUplineAt?.getTime() ?? null },
-        rep:              { value: repWpId,            at: p.wpRepAt?.getTime() ?? null },
-      },
+      managed: managedFields(p, repWpId),
     };
     const send = () => wooFetch<{ wpUserId: number; created: boolean }>("pronuvia/v1/doctors", {
       method: "POST", body, anonymous: true, headers: { "X-Pronuvia-Applications-Key": key },

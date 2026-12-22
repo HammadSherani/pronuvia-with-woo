@@ -17,7 +17,7 @@ import { doctorRegistrationEmail } from "@/lib/email/templates";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
 import { deleteWooCustomerNote, deleteWooCustomerOf, wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
-import { scheduleDoctorPush, scheduleDoctorSync, wpStamp, type WpField } from "@/lib/woo/doctor-sync";
+import { doctorSyncOn, scheduleDoctorPush, scheduleDoctorSync, wpStamp, type WpField } from "@/lib/woo/doctor-sync";
 
 export type PhysicianActionState = {
   errors?:  Record<string, string[]>;
@@ -179,8 +179,10 @@ export async function adminCreatePhysician(
     }
   }
 
-  // Send approval welcome email only when approving immediately
-  if (isApproved === ApprovalStatus.APPROVED && token) {
+  // Send approval welcome email only when approving immediately. Not while
+  // doctors are kept the same as in WordPress: Speed to Lead (Make) is told
+  // there and sends the approval emails.
+  if (isApproved === ApprovalStatus.APPROVED && token && !doctorSyncOn()) {
     const drEmail = physicianApprovalEmail({
       firstName:         rest.firstName,
       lastName:          rest.lastName,

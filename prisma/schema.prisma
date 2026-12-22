@@ -355,6 +355,13 @@ model Shipment {
   createdAt      DateTime @default(now())
 }
 
+// Sign-in links from WordPress (login2 → this site, /api/auth/wp-sso): each
+// token's id is kept here once used, so a link works only once.
+model SsoTokenUse {
+  id     String   @id @map("_id")   // the token's jti
+  usedAt DateTime @default(now())
+}
+
 // Sequences that must never hand out a number twice (an order number can
 // otherwise come back after the newest order is deleted).
 model Counter {

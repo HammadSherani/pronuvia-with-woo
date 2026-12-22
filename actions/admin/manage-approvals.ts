@@ -8,7 +8,7 @@ import { ApprovalStatus } from "@/generated/prisma/enums";
 import { generateResetToken } from "@/lib/auth/reset-token";
 import { sendMail, WELCOME_EMAIL_FROM } from "@/lib/email/mailer";
 import { physicianApprovalEmail, salesRepDoctorApprovedEmail } from "@/lib/email/templates";
-import { scheduleDoctorSync, wpStamp } from "@/lib/woo/doctor-sync";
+import { doctorSyncOn, scheduleDoctorSync, wpStamp } from "@/lib/woo/doctor-sync";
 
 const APPROVAL_ATTACHMENTS_DIR = path.join(process.cwd(), "lib/email/attachments/application-approval");
 const WELCOME_ATTACHMENTS_DIR  = path.join(process.cwd(), "lib/email/attachments/welcome-aboard");
@@ -79,7 +79,9 @@ export async function approvePhysician(id: string): Promise<ApprovalActionState>
   // Approved physicians get a WooCommerce customer
   scheduleDoctorSync(id);
 
-  // Email 1: Account approval with password setup link
+  // Email 1: Account approval with password setup link. Not while doctors are
+  // kept the same as in WordPress: WordPress tells Speed to Lead (Make) that
+  // the doctor was enabled, and it sends the approval emails and the password.
   //
   // These sends are deliberately awaited (not fire-and-forget): on Vercel,
   // a serverless function's execution can be frozen the moment the action
@@ -95,18 +97,20 @@ export async function approvePhysician(id: string): Promise<ApprovalActionState>
     resetToken:        token,
     hasCustomPassword: physician.hasCustomPassword,
   });
-  try {
-    await sendMail({
-      to:          physician.email,
-      from:        WELCOME_EMAIL_FROM,
-      subject:     setupEmail.subject,
-      html:        setupEmail.html,
-      attachments: welcomeEmailAttachments,
-      type:        "Welcome Email",
-      relatedId:   physician.id,
-    });
-  } catch (err) {
-    console.error("[email] physicianApprovalEmail failed:", err);
+  if (!doctorSyncOn()) {
+    try {
+      await sendMail({
+        to:          physician.email,
+        from:        WELCOME_EMAIL_FROM,
+        subject:     setupEmail.subject,
+        html:        setupEmail.html,
+        attachments: welcomeEmailAttachments,
+        type:        "Welcome Email",
+        relatedId:   physician.id,
+      });
+    } catch (err) {
+      console.error("[email] physicianApprovalEmail failed:", err);
+    }
   }
 
   // Email 2: Notify sales rep if this doctor was added by one

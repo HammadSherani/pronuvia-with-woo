@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pronuvia Applications
  * Description: Keeps doctors the same in WordPress and the Pronuvia portal. A sign-up on the portal appears here in Account Manager > New Applications with its fields and consents; the password, referral code, commission rates and "Enable Account" set here are sent to the portal.
- * Version:     1.0.0
+ * Version:     1.1.0
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
@@ -24,8 +24,15 @@
  * it is tried again every 5 minutes and when the portal asks (…/doctors/flush).
  * On both sides the last change wins.
  *
- * It also stops the MLM plugin from making commission for new orders: the
- * portal makes it. The rest of the MLM plugin works as before.
+ * The MLM plugin stays on for New Applications and Enable Account (Speed to
+ * Lead uses them), but the portal does commission, payouts and their emails:
+ *   - the MLM plugin no longer makes commission for new orders;
+ *   - its "Your account has been approved" email is not sent (Speed to Lead
+ *     sends the approval emails; needs WordPress 5.7+);
+ *   - Account Manager's commission and payout pages (Commissions, Payouts
+ *     History, Summary, Order Summary, Summary Payout, Top Earning Report)
+ *     show a note instead, and their menu links are hidden.
+ * The rest of the MLM plugin works as before.
  *
  * "Enable Account" (is_admin_approved = yes) also tells Make / Speed to Lead
  * (login2 snippet "PNV – Doctor enabled → Make webhook"). The portal writes
@@ -256,6 +263,51 @@ function pronuvia_app_init() {
 register_deactivation_hook( __FILE__, 'pronuvia_app_deactivate' );
 function pronuvia_app_deactivate() {
 	wp_clear_scheduled_hook( PRONUVIA_APP_CRON );
+}
+
+// ── The MLM plugin: only what Speed to Lead needs ───────────────────────────
+
+const PRONUVIA_APP_MLM_OFF = array( 'commissions', 'commissions_ap', 'commissions_payouts', 'summary', 'order_sum', 'summary_payout', 'top_earnings' );
+
+// The email the MLM plugin sends on "Enable Account" (shortcodes/new_regs.php)
+add_filter( 'pre_wp_mail', 'pronuvia_app_mlm_mail', -1000, 2 ); // before any mail plugin
+function pronuvia_app_mlm_mail( $return, $atts ) {
+	if ( null !== $return || ! pronuvia_app_on() || 'Your account has been approved' !== trim( (string) ( $atts['subject'] ?? '' ) ) ) {
+		return $return;
+	}
+	error_log( '[pronuvia-applications] MLM "Your account has been approved" email not sent (Speed to Lead sends the approval emails)' );
+	return true;
+}
+
+/** The Account Manager section asked for (?display=…) when it is a commission or payout one. */
+function pronuvia_app_mlm_off_section() {
+	$display = isset( $_GET['display'] ) ? sanitize_key( wp_unslash( $_GET['display'] ) ) : '';
+	return in_array( $display, PRONUVIA_APP_MLM_OFF, true ) ? $display : '';
+}
+
+// The section is not run at all (its buttons send commission emails)
+add_filter( 'pre_do_shortcode_tag', 'pronuvia_app_mlm_section', 10, 2 );
+function pronuvia_app_mlm_section( $return, $tag ) {
+	if ( 'rep_manager' !== $tag || ! pronuvia_app_on() || '' === pronuvia_app_mlm_off_section() ) {
+		return $return;
+	}
+	$back = esc_url( remove_query_arg( array( 'display', 'uid', 'action' ) ) );
+	$app  = esc_url( untrailingslashit( (string) PRONUVIA_APP_URL ) . '/admin/withdrawals' );
+	return '<div class="suc_msg" style="padding:16px">Commission and payouts are now handled in the Pronuvia portal: '
+		. '<a href="' . $app . '">Commission Payout</a>. <a href="' . $back . '">Back to Account Manager</a></div>';
+}
+
+add_action( 'wp_head', 'pronuvia_app_mlm_menu' );
+function pronuvia_app_mlm_menu() {
+	$post = get_post();
+	if ( ! pronuvia_app_on() || ! is_singular() || ! $post || ! has_shortcode( (string) $post->post_content, 'rep_manager' ) ) {
+		return;
+	}
+	$sel = array();
+	foreach ( PRONUVIA_APP_MLM_OFF as $d ) {
+		$sel[] = 'a[href*="display=' . $d . '"]';
+	}
+	echo '<style id="pronuvia-mlm-off">' . implode( ',', $sel ) . '{display:none!important}</style>' . "\n"; // fixed names only
 }
 
 // ── Portal → WordPress ───────────────────────────────────────────────────────
