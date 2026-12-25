@@ -9,7 +9,9 @@ import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules
 import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { hashPassword } from "@/lib/auth/password";
 import { generateResetToken } from "@/lib/auth/reset-token";
-import { CreatePhysicianSchema, UpdatePhysicianSchema } from "@/lib/validations/physician";
+import { AddPhysicianSchema, UpdatePhysicianSchema } from "@/lib/validations/physician";
+import { LOGIN_ID_REGEX } from "@/lib/validations/login-id";
+import { randomBytes } from "node:crypto";
 import { Role, ApprovalStatus } from "@/generated/prisma/enums";
 import { sendMail, WELCOME_EMAIL_FROM } from "@/lib/email/mailer";
 import { physicianApprovalEmail, salesRepPhysicianAssignedEmail } from "@/lib/email/templates";
@@ -36,9 +38,6 @@ export async function adminCreatePhysician(
     firstName: formData.get("firstName") as string,
     lastName: formData.get("lastName") as string,
     email: formData.get("email") as string,
-    loginId: formData.get("loginId") as string,
-    password: (formData.get("password") as string) ?? "",
-    confirmPassword: (formData.get("confirmPassword") as string) ?? "",
     aictherapy: (formData.get("aictherapy") as string) || undefined,
     license: (formData.get("license") as string) || undefined,
     websiteLink: (formData.get("websiteLink") as string) || undefined,
@@ -71,14 +70,13 @@ export async function adminCreatePhysician(
     bankOwnershipType: parseBankOwnershipType(formData.get("bankOwnershipType")),
   };
 
-  const { password: _rawPassword, confirmPassword: _rawConfirmPassword, ...rawForValues } = raw;
   const strValues: Record<string, string> = Object.fromEntries(
-    Object.entries(rawForValues).map(([k, v]) => [k, String(v ?? "")])
+    Object.entries(raw).map(([k, v]) => [k, String(v ?? "")])
   );
 
   // Same rules as sign-up and the doctor's Edit Profile
   const ruleErrors = doctorFieldErrors(raw);
-  const validated = CreatePhysicianSchema.safeParse(raw);
+  const validated = AddPhysicianSchema.safeParse(raw);
   if (!validated.success || Object.keys(ruleErrors).length) {
     return { errors: { ...ruleErrors, ...(validated.success ? {} : z.flattenError(validated.error).fieldErrors) }, values: strValues };
   }
@@ -103,8 +101,11 @@ export async function adminCreatePhysician(
     return { errors: { email: [wooEmailTakenMessage(takenInWp, true)] }, values: strValues };
   }
 
-  if (await isLoginIdTaken(validated.data.loginId)) {
-    return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
+  // As on the sign-up page: the email is the Login ID (and the WordPress
+  // username). An email a Login ID can't hold leaves it unset: sign-in by email works.
+  const loginId = LOGIN_ID_REGEX.test(validated.data.email) ? validated.data.email : undefined;
+  if (loginId && await isLoginIdTaken(loginId)) {
+    return { errors: { email: ["This email is already used as a Login ID by another account."] }, values: strValues };
   }
 
   if (validated.data.license) {
@@ -120,7 +121,7 @@ export async function adminCreatePhysician(
   const bankErrors = bankFieldErrors(validated.data);
   if (bankErrors) return { errors: bankErrors, values: strValues };
 
-  const { salesRepId, password, confirmPassword: _confirmPassword, ...rest } = normalizeBank(validated.data);
+  const { salesRepId, ...rest } = normalizeBank(validated.data);
 
   // Determine approval status from which submit button was clicked
   const approvalAction = formData.get("approvalAction") as string;
@@ -128,9 +129,10 @@ export async function adminCreatePhysician(
     ? ApprovalStatus.PENDING
     : ApprovalStatus.APPROVED;
 
-  // Password is set directly from the form so the physician can log in with
-  // it immediately — no separate "set your password" step required.
-  const hashed = await hashPassword(password);
+  // No password here: Speed to Lead sets it in WordPress when the account is
+  // enabled (it comes here through the sync), or, without the sync, the
+  // approval email has a link to choose one. Until then nobody knows it.
+  const hashed = await hashPassword(randomBytes(24).toString("hex"));
 
   // Only generate a reset token if approving immediately
   const { token, expiry } = isApproved === ApprovalStatus.APPROVED
@@ -142,9 +144,10 @@ export async function adminCreatePhysician(
     const created = await prisma.partneringPhysician.create({
       data: {
         ...rest,
+        ...(loginId ? { loginId } : {}),
         salesRepId:          salesRepId ?? null,
         password:            hashed,
-        hasCustomPassword:   true,
+        hasCustomPassword:   false,
         isApproved,
         addedByRole:         Role.ADMIN,
         addedByAdminId:      session.userId,
@@ -158,7 +161,7 @@ export async function adminCreatePhysician(
     createdPhysicianId = created.id;
   } catch (err) {
     const field = duplicateKeyField(err);
-    if (field === "loginId") return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
+    if (field === "loginId") return { errors: { email: ["This email is already used as a Login ID by another account."] }, values: strValues };
     if (field === "email")   return { errors: { email: ["A practitioner with this email already exists."] }, values: strValues };
     throw err;
   }
@@ -187,9 +190,9 @@ export async function adminCreatePhysician(
       firstName:         rest.firstName,
       lastName:          rest.lastName,
       email:             rest.email,
-      loginId:           rest.loginId,
+      loginId:           loginId ?? rest.email,
       resetToken:        token,
-      hasCustomPassword: true,
+      hasCustomPassword: false,
     });
     try {
       await sendMail({ to: rest.email, from: WELCOME_EMAIL_FROM, subject: drEmail.subject, html: drEmail.html, type: "Welcome Email", relatedId: createdPhysicianId });

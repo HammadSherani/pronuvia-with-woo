@@ -7,7 +7,7 @@ import { z } from "zod";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { hashPassword } from "@/lib/auth/password";
-import { RepAddPhysicianSchema } from "@/lib/validations/physician";
+import { AddPhysicianSchema } from "@/lib/validations/physician";
 import { LOGIN_ID_REGEX } from "@/lib/validations/login-id";
 import { randomBytes } from "node:crypto";
 import { Role, ApprovalStatus } from "@/generated/prisma/enums";
@@ -70,7 +70,7 @@ export async function salesRepAddPhysician(
     Object.entries(raw).map(([k, v]) => [k, String(v ?? "")])
   );
 
-  const validated = RepAddPhysicianSchema.safeParse(raw);
+  const validated = AddPhysicianSchema.safeParse(raw);
   const allErrors: Record<string, string[]> = validated.success
     ? {}
     : (z.flattenError(validated.error).fieldErrors as Record<string, string[]>);
