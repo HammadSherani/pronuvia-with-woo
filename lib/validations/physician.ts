@@ -64,6 +64,11 @@ const CreatePhysicianBaseSchema = z.object({
   bankOwnershipType: z.enum(["PERSONAL", "BUSINESS"]).optional(),
 });
 
+// A Medical Rep's "Add Partnering Practitioner": no Login ID or password, as
+// on the sign-up page (the email is the Login ID; the password comes with the
+// approval, from Speed to Lead or the approval email's link)
+export const RepAddPhysicianSchema = CreatePhysicianBaseSchema.omit({ loginId: true, password: true, confirmPassword: true });
+
 export const CreatePhysicianSchema = CreatePhysicianBaseSchema.refine(
   (data) => data.password === data.confirmPassword,
   { message: "Passwords do not match", path: ["confirmPassword"] },
