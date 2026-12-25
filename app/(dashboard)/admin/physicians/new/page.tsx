@@ -29,6 +29,7 @@ export default async function NewPhysicianPage() {
         action={adminCreatePhysician}
         submitLabel="Create"
         showDualCreate
+        emailSignIn
         backHref="/admin/physicians"
         successRedirect="/admin/physicians"
         salesReps={reps.map((r) => ({ id: r.id, name: r.name, email: r.email }))}
