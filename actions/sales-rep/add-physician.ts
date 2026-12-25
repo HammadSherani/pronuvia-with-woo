@@ -13,6 +13,7 @@ import { sendMail }                                              from "@/lib/ema
 import { doctorRegistrationEmail, salesRepDoctorSignupEmail }   from "@/lib/email/templates";
 import { isLoginIdTaken } from "@/lib/auth/physician-lookup";
 import { wooEmailTaken, wooEmailTakenMessage } from "@/lib/woo/customers";
+import { scheduleDoctorPush, wpStamp } from "@/lib/woo/doctor-sync";
 import { duplicateKeyField } from "@/lib/db/prisma-errors";
 import { bankFieldErrors, normalizeBank, parseBankAccountType, parseBankOwnershipType } from "@/lib/bank/labels";
 
@@ -125,7 +126,7 @@ export async function salesRepAddPhysician(
 
   // Sales rep-added physicians are PENDING until admin approves (no setup email until approval)
   try {
-    await prisma.partneringPhysician.create({
+    const { id } = await prisma.partneringPhysician.create({
       data: {
         ...rest,
         password:          hashed,
@@ -136,8 +137,11 @@ export async function salesRepAddPhysician(
         salesRepId:  session.userId,
         websiteLink: storedWebsite(rest.websiteLink),
         mobilePhone: storedMobilePhone(rest.mobilePhone),
+        ...wpStamp("rep"),
       },
+      select: { id: true },
     });
+    scheduleDoctorPush(id);   // WordPress → New Applications
   } catch (err) {
     const field = duplicateKeyField(err);
     if (field === "loginId") return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };

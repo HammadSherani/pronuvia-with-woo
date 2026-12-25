@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Pronuvia SSO
- * Description: Signs the Pronuvia admin into WP admin from the Pronuvia dashboard, without a second password.
- * Version:     1.0.0
+ * Description: Signs the Pronuvia admin into WP admin from the Pronuvia dashboard, without a second password; and signs doctors and Medical Reps who log in here into the Pronuvia portal.
+ * Version:     1.1.0
  * Author:      Pronuvia
  * Requires PHP: 7.4
  *
@@ -13,10 +13,22 @@
  * WP admin page in the token. Anything else stops with a message; nobody is
  * logged in.
  *
+ * The other way (1.1.0): a doctor or Medical Rep logs in here as before
+ * (this site's login page, the MLM login form or My Account). WordPress checks
+ * the password, then sends them to the portal, already signed in there: an
+ * HS256 token with the same secret, for the portal's /api/auth/wp-sso, valid
+ * 60 seconds and usable once. The MLM Account Manager and My Account pages
+ * also send them there. Only accounts linked to the portal (meta
+ * pronuvia_user_id + pronuvia_role, set by the portal), never staff. Off until
+ * PRONUVIA_APP_URL is set too (also used by the Pronuvia Applications plugin).
+ * The address ?pronuvia_portal=1 on this site always leads to the portal
+ * (after the login page, if not logged in).
+ *
  * Setup, in wp-config.php:
  *   define( 'PRONUVIA_SSO_SECRET', '<same value as WOO_SSO_SECRET in Pronuvia>' );
  *   // Optional, only when the WP admin's email differs from the Pronuvia admin's:
  *   // define( 'PRONUVIA_SSO_USER', '<WP username>' );
+ *   define( 'PRONUVIA_APP_URL', 'https://…' );  // the portal's address
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -134,3 +146,106 @@ function pronuvia_sso_handle() {
 	exit;
 }
 add_action( 'init', 'pronuvia_sso_handle', 1 );
+
+// ── Doctors and Medical Reps: logged in here → signed in on the portal ───────
+
+const PRONUVIA_PORTAL_AUDIENCE = 'pronuvia-portal-sso';
+
+function pronuvia_portal_on() {
+	return defined( 'PRONUVIA_SSO_SECRET' ) && strlen( (string) PRONUVIA_SSO_SECRET ) >= 32
+		&& defined( 'PRONUVIA_APP_URL' ) && '' !== (string) PRONUVIA_APP_URL;
+}
+
+/** The portal account of a WordPress user, or null (staff, not linked, not approved). */
+function pronuvia_portal_account( $user ) {
+	if ( ! $user || ! $user->ID || user_can( $user, 'manage_options' ) || user_can( $user, 'manage_woocommerce' ) ) {
+		return null;
+	}
+	$id   = (string) get_user_meta( $user->ID, 'pronuvia_user_id', true );
+	$role = (string) get_user_meta( $user->ID, 'pronuvia_role', true );
+	if ( ! preg_match( '/^[a-f0-9]{24}$/i', $id ) || ! in_array( $role, array( 'SALES_REP', 'PHYSICIAN' ), true ) ) {
+		return null;
+	}
+	// A doctor waiting for approval stays here (the MLM plugin says it is under review)
+	if ( 'PHYSICIAN' === $role && 'yes' !== get_user_meta( $user->ID, 'is_admin_approved', true ) ) {
+		return null;
+	}
+	return array( 'id' => $id, 'role' => $role );
+}
+
+function pronuvia_sso_b64url( $data ) {
+	return rtrim( strtr( base64_encode( $data ), '+/', '-_' ), '=' );
+}
+
+/** The portal address that signs this user in there. */
+function pronuvia_portal_link( $user, $account ) {
+	$now     = time();
+	$h64     = pronuvia_sso_b64url( wp_json_encode( array( 'alg' => 'HS256', 'typ' => 'JWT' ) ) );
+	$p64     = pronuvia_sso_b64url( wp_json_encode( array(
+		'aud'   => PRONUVIA_PORTAL_AUDIENCE,
+		'sub'   => $account['id'],
+		'role'  => $account['role'],
+		'wp'    => (int) $user->ID,
+		'email' => $user->user_email,
+		'iat'   => $now,
+		'exp'   => $now + 60,
+		'jti'   => wp_generate_uuid4(),
+	) ) );
+	$sig     = pronuvia_sso_b64url( hash_hmac( 'sha256', $h64 . '.' . $p64, (string) PRONUVIA_SSO_SECRET, true ) );
+	return untrailingslashit( (string) PRONUVIA_APP_URL ) . '/api/auth/wp-sso?token=' . rawurlencode( $h64 . '.' . $p64 . '.' . $sig );
+}
+
+/** Where a fresh login goes: our own address, which makes the token at that moment. */
+function pronuvia_portal_handoff_url() {
+	return add_query_arg( 'pronuvia_portal', '1', home_url( '/' ) );
+}
+
+function pronuvia_portal_go( $user ) {
+	$account = pronuvia_portal_on() ? pronuvia_portal_account( $user ) : null;
+	if ( ! $account ) {
+		return false;
+	}
+	nocache_headers();
+	wp_redirect( pronuvia_portal_link( $user, $account ) ); // the portal's own address, from wp-config.php
+	exit;
+}
+
+// After a login on wp-login.php or WooCommerce's My Account
+add_filter( 'login_redirect', 'pronuvia_portal_login_redirect', 99, 3 );
+function pronuvia_portal_login_redirect( $to, $requested, $user ) {
+	return ( ! is_wp_error( $user ) && pronuvia_portal_on() && pronuvia_portal_account( $user ) ) ? pronuvia_portal_handoff_url() : $to;
+}
+add_filter( 'woocommerce_login_redirect', 'pronuvia_portal_woo_redirect', 99, 2 );
+function pronuvia_portal_woo_redirect( $to, $user ) {
+	return ( pronuvia_portal_on() && pronuvia_portal_account( $user ) ) ? pronuvia_portal_handoff_url() : $to;
+}
+
+// ?pronuvia_portal=1
+add_action( 'init', 'pronuvia_portal_handle', 2 );
+function pronuvia_portal_handle() {
+	if ( ! isset( $_GET['pronuvia_portal'] ) || ! pronuvia_portal_on() ) {
+		return;
+	}
+	if ( ! is_user_logged_in() ) {
+		wp_safe_redirect( wp_login_url( pronuvia_portal_handoff_url() ) );
+		exit;
+	}
+	pronuvia_portal_go( wp_get_current_user() );
+	wp_safe_redirect( home_url( '/' ) ); // staff or not linked: this site's home page
+	exit;
+}
+
+// The MLM Account Manager (its dashboard and login form) and My Account
+add_action( 'template_redirect', 'pronuvia_portal_pages', 1 );
+function pronuvia_portal_pages() {
+	if ( ! is_user_logged_in() || ! pronuvia_portal_on() ) {
+		return;
+	}
+	$post    = get_post();
+	$content = ( is_singular() && $post ) ? (string) $post->post_content : '';
+	$mlm     = '' !== $content && ( has_shortcode( $content, 'rep_manager' ) || has_shortcode( $content, 'cf_login_form' ) );
+	$account = function_exists( 'is_account_page' ) && is_account_page() && ! is_wc_endpoint_url( 'customer-logout' );
+	if ( $mlm || $account ) {
+		pronuvia_portal_go( wp_get_current_user() );
+	}
+}

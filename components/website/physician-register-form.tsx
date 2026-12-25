@@ -45,12 +45,6 @@ export function PhysicianRegisterForm() {
   const [emailTouched, setEmailTouched] = useState(false);
   const [countryIso, setCountryIso] = useState("US");
   const [selectedState, setSelectedState] = useState<string>("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const states = useMemo(() => State.getStatesOfCountry(countryIso), [countryIso]);
   const countryName = useMemo(
     () => ALL_COUNTRIES.find((c) => c.isoCode === countryIso)?.name ?? "",
@@ -84,19 +78,6 @@ export function PhysicianRegisterForm() {
       });
     }
     setCustomSpecialty("");
-  }
-
-  function onPasswordChange(val: string) {
-    setPassword(val);
-    if (!val) setPasswordError("Password is required");
-    else if (confirmPassword && val !== confirmPassword) setPasswordError("Passwords do not match");
-    else setPasswordError("");
-  }
-  function onConfirmPasswordChange(val: string) {
-    setConfirmPassword(val);
-    if (!val) setPasswordError("Please confirm your password");
-    else if (val !== password) setPasswordError("Passwords do not match");
-    else setPasswordError("");
   }
 
   useEffect(() => {
@@ -157,14 +138,7 @@ export function PhysicianRegisterForm() {
       ev.preventDefault();
       setTerms(false);
       toast.error(REQUIRED_CONSENT_ERROR);
-    } else if (!password || !confirmPassword) {
-      ev.preventDefault();
-      setPasswordError(!password ? "Password is required" : "Please confirm your password");
-    } else if (password !== confirmPassword) {
-      ev.preventDefault();
-      setPasswordError("Passwords do not match");
     } else {
-      setPasswordError("");
       // Require the terms agreement again if the server returns a validation
       // error, and keep the submit button disabled while that request runs.
       setTerms(false);
@@ -181,61 +155,14 @@ export function PhysicianRegisterForm() {
         </div>
       )}
 
-      {/* Email + Login ID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Email" error={emailError}>
-          <input required name="email" type="email" placeholder="doctor@clinic.com"
-            value={email}
-            onChange={(ev) => { setEmail(ev.target.value); setEmailTouched(true); }}
-            className={emailError ? inpErr : inp} />
-        </Field>
-        <Field label="Login ID / Username" error={e.loginId?.[0]}>
-          <input required name="loginId" type="text" autoComplete="username" placeholder="e.g. dr.jane.doe" defaultValue={state?.values?.loginId} className={e.loginId ? inpErr : inp} />
-          <p className="text-[11px] text-[#6F6B62] mt-1">Used to sign in (3–64 characters — letters, numbers, . _ - @ +; email addresses allowed)</p>
-        </Field>
-      </div>
-
-      {/* Password + Confirm Password */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Password" error={e.password?.[0] || passwordError}>
-          <div className="relative">
-            <input required name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="At least 8 characters"
-              value={password} onChange={(ev) => onPasswordChange(ev.target.value)} className={`${e.password || passwordError ? inpErr : inp} pr-11`} />
-            <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#6F6B62] hover:text-[#2A2A26]">
-              {showPassword ? (
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.3 9.5 7-.4 1.2-1.3 2.5-2.5 3.6M6.2 6.2C3.9 7.6 2.8 9.8 2.5 12c1 2.7 4.5 7 9.5 7 1.5 0 2.8-.4 4-1" />
-                </svg>
-              ) : (
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              )}
-            </button>
-          </div>
-        </Field>
-        <Field label="Confirm Password" error={e.confirmPassword?.[0] || passwordError}>
-          <div className="relative">
-            <input required name="confirmPassword" type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter password"
-              value={confirmPassword} onChange={(ev) => onConfirmPasswordChange(ev.target.value)} className={`${e.confirmPassword || passwordError ? inpErr : inp} pr-11`} />
-            <button type="button" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#6F6B62] hover:text-[#2A2A26]">
-              {showConfirmPassword ? (
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.3 9.5 7-.4 1.2-1.3 2.5-2.5 3.6M6.2 6.2C3.9 7.6 2.8 9.8 2.5 12c1 2.7 4.5 7 9.5 7 1.5 0 2.8-.4 4-1" />
-                </svg>
-              ) : (
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              )}
-            </button>
-          </div>
-        </Field>
-      </div>
+      {/* Email: also the Login ID (WordPress username); the password comes with the approval */}
+      <Field label="Email" error={emailError}>
+        <input required name="email" type="email" autoComplete="email" placeholder="doctor@clinic.com"
+          value={email}
+          onChange={(ev) => { setEmail(ev.target.value); setEmailTouched(true); }}
+          className={emailError ? inpErr : inp} />
+        <p className="text-[11px] text-[#6F6B62] mt-1">You will sign in with this email. Your password is sent to you once your application is approved.</p>
+      </Field>
 
       {/* First Name + Last Name */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

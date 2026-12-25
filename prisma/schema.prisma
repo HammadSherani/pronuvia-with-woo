@@ -131,6 +131,17 @@ model PartneringPhysician {
   walletBalance         Float          @default(0)
   // Linked WooCommerce customer, created once the physician is APPROVED
   wooCustomerId         Int?
+  // Kept the same as the doctor's WordPress account (lib/woo/doctor-sync.ts):
+  // when each value last changed, here or in WordPress (the last change wins;
+  // unset = never since the sync was turned on), when a change made here still
+  // has to reach WordPress, and what went wrong, shown to the admin
+  wpCommissionAt        DateTime?
+  wpUplineAt            DateTime?
+  wpRepAt               DateTime?
+  wpPasswordAt          DateTime?
+  wpApprovalAt          DateTime?
+  wpPushNeededAt        DateTime?
+  wpSyncNote            String?
   ordersCount         Int            @default(0)
   addedByRole         Role
   addedByAdminId      String?        @db.ObjectId
@@ -342,6 +353,13 @@ model Shipment {
   status         String   @default("created")
   shipDate       DateTime @default(now())
   createdAt      DateTime @default(now())
+}
+
+// Sign-in links from WordPress (login2 → this site, /api/auth/wp-sso): each
+// token's id is kept here once used, so a link works only once.
+model SsoTokenUse {
+  id     String   @id @map("_id")   // the token's jti
+  usedAt DateTime @default(now())
 }
 
 // Sequences that must never hand out a number twice (an order number can

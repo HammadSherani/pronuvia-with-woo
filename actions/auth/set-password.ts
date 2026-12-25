@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/db/prisma";
 import { hashPassword } from "@/lib/auth/password";
+import { wpStamp } from "@/lib/woo/doctor-sync";
 import { z } from "zod";
 
 const schema = z
@@ -61,7 +62,7 @@ export async function setPassword(
     const hashed = await hashPassword(validated.data.password);
     await prisma.partneringPhysician.update({
       where: { id: physician.id },
-      data: { password: hashed, passwordResetToken: null, passwordResetExpiry: null },
+      data: { password: hashed, passwordResetToken: null, passwordResetExpiry: null, ...wpStamp("password") },
     });
     return { success: true, message: "Password set successfully. You can now log in." };
   }
