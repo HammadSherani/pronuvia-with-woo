@@ -19,6 +19,8 @@ interface PhysicianFormProps {
   backHref: string;
   successRedirect?: string;
   hideCommission?: boolean;
+  /** No Login ID or password fields: the email is the Login ID, the password comes with the approval (rep's form) */
+  emailSignIn?: boolean;
   showNoteField?: boolean;
   showDualCreate?: boolean;
   salesReps?: SalesRepOption[];
@@ -52,7 +54,7 @@ function Req() { return <span className="text-red-400"> *</span>; }
 
 // ── Main form ──────────────────────────────────────────────────────
 export function PhysicianForm({
-  action, submitLabel, backHref, successRedirect, hideCommission, showNoteField, showDualCreate, defaults, salesReps = [],
+  action, submitLabel, backHref, successRedirect, hideCommission, emailSignIn, showNoteField, showDualCreate, defaults, salesReps = [],
 }: PhysicianFormProps) {
   const [state, formAction, pending] = useActionState(action, undefined);
   // Keeps typed values on screen when the server returns an error
@@ -62,6 +64,7 @@ export function PhysicianForm({
   // Password fields only make sense when creating a new account — editing an
   // existing physician has its own dedicated password-reset UI (see the edit page).
   const isCreate = !defaults;
+  const askLogin = !emailSignIn;
 
   const [specialties, setSpecialties] = useState<string[]>(defaults?.fieldsOfSpeciality ?? []);
   const [customSpecialty, setCustom] = useState("");
@@ -167,7 +170,7 @@ export function PhysicianForm({
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    if (isCreate && password !== confirmPassword) {
+    if (isCreate && askLogin && password !== confirmPassword) {
       e.preventDefault();
       setPasswordError("Passwords do not match");
       return;
@@ -217,14 +220,16 @@ export function PhysicianForm({
             <input name="email" type="email" className={icls(e.email?.[0])} placeholder="doctor@clinic.com" defaultValue={state?.values?.email ?? defaults?.email} />
             <FE msg={e.email?.[0]} />
           </div>
-          <div>
+          {askLogin ? <div>
             <label className={lbl}>Login ID / Username<Req /></label>
             <input name="loginId" type="text" autoComplete="username" className={icls(e.loginId?.[0])} placeholder="e.g. dr.jane.doe" defaultValue={state?.values?.loginId ?? defaults?.loginId} />
             <FE msg={e.loginId?.[0]} />
             <p className="text-[11px] text-gray-400 mt-1">Used to sign in (3–64 characters — letters, numbers, . _ - @ +; email addresses allowed)</p>
-          </div>
+          </div> : (
+            <p className="text-xs text-gray-500 self-end pb-2.5">The practitioner signs in with this email. The password is sent to them once the application is approved.</p>
+          )}
         </div>
-        {isCreate && (
+        {isCreate && askLogin && (
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
               <label className={lbl}>Password<Req /></label>

@@ -7,7 +7,9 @@ import { z } from "zod";
 import { doctorFieldErrors, storedWebsite } from "@/lib/validations/doctor-rules";
 import { storedMobilePhone } from "@/lib/validations/mobile-phone";
 import { hashPassword } from "@/lib/auth/password";
-import { CreatePhysicianSchema } from "@/lib/validations/physician";
+import { RepAddPhysicianSchema } from "@/lib/validations/physician";
+import { LOGIN_ID_REGEX } from "@/lib/validations/login-id";
+import { randomBytes } from "node:crypto";
 import { Role, ApprovalStatus } from "@/generated/prisma/enums";
 import { sendMail }                                              from "@/lib/email/mailer";
 import { doctorRegistrationEmail, salesRepDoctorSignupEmail }   from "@/lib/email/templates";
@@ -34,9 +36,6 @@ export async function salesRepAddPhysician(
     firstName: formData.get("firstName") as string,
     lastName: formData.get("lastName") as string,
     email: formData.get("email") as string,
-    loginId: formData.get("loginId") as string,
-    password: (formData.get("password") as string) ?? "",
-    confirmPassword: (formData.get("confirmPassword") as string) ?? "",
     aictherapy: (formData.get("aictherapy") as string) || undefined,
     license: (formData.get("license") as string) || undefined,
     websiteLink: (formData.get("websiteLink") as string) || undefined,
@@ -67,12 +66,11 @@ export async function salesRepAddPhysician(
     commission: 0, // only admin can set commission
   };
 
-  const { password: _rawPassword, confirmPassword: _rawConfirmPassword, ...rawForValues } = raw;
   const strValues: Record<string, string> = Object.fromEntries(
-    Object.entries(rawForValues).map(([k, v]) => [k, String(v ?? "")])
+    Object.entries(raw).map(([k, v]) => [k, String(v ?? "")])
   );
 
-  const validated = CreatePhysicianSchema.safeParse(raw);
+  const validated = RepAddPhysicianSchema.safeParse(raw);
   const allErrors: Record<string, string[]> = validated.success
     ? {}
     : (z.flattenError(validated.error).fieldErrors as Record<string, string[]>);
@@ -104,8 +102,11 @@ export async function salesRepAddPhysician(
     return { errors: { email: [wooEmailTakenMessage(takenInWp, false)] }, values: strValues };
   }
 
-  if (await isLoginIdTaken(validated.data.loginId)) {
-    return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
+  // As on the sign-up page: the email is the Login ID (and the WordPress
+  // username). An email a Login ID can't hold leaves it unset: sign-in by email works.
+  const loginId = LOGIN_ID_REGEX.test(validated.data.email) ? validated.data.email : undefined;
+  if (loginId && await isLoginIdTaken(loginId)) {
+    return { errors: { email: ["This email is already used as a Login ID by another account."] }, values: strValues };
   }
 
   if (validated.data.license) {
@@ -119,18 +120,20 @@ export async function salesRepAddPhysician(
 
   const salesRepNote = (formData.get("salesRepNote") as string)?.trim() || null;
 
-  // Password is set directly from the form so the physician can log in with
-  // it immediately — no separate "set your password" step required.
-  const { password, confirmPassword: _confirmPassword, ...rest } = normalizeBank(validated.data);
-  const hashed = await hashPassword(password);
+  // No password here: Speed to Lead sets it in WordPress when the account is
+  // enabled (it comes here through the sync), or, without the sync, the
+  // approval email has a link to choose one. Until then nobody knows it.
+  const rest = normalizeBank(validated.data);
+  const hashed = await hashPassword(randomBytes(24).toString("hex"));
 
   // Sales rep-added physicians are PENDING until admin approves (no setup email until approval)
   try {
     const { id } = await prisma.partneringPhysician.create({
       data: {
         ...rest,
+        ...(loginId ? { loginId } : {}),
         password:          hashed,
-        hasCustomPassword: true,
+        hasCustomPassword: false,
         salesRepNote,
         isApproved:  ApprovalStatus.PENDING,
         addedByRole: Role.SALES_REP,
@@ -144,7 +147,7 @@ export async function salesRepAddPhysician(
     scheduleDoctorPush(id);   // WordPress → New Applications
   } catch (err) {
     const field = duplicateKeyField(err);
-    if (field === "loginId") return { errors: { loginId: ["This Login ID is already in use."] }, values: strValues };
+    if (field === "loginId") return { errors: { email: ["This email is already used as a Login ID by another account."] }, values: strValues };
     if (field === "email")   return { errors: { email: ["A practitioner with this email already exists."] }, values: strValues };
     throw err;
   }
